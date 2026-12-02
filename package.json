@@ -100,7 +100,7 @@
         "node": ">=20"
     },
     "devDependencies": {
-        "@markup-carve/carve": "github:markup-carve/carve-js#f60995a9b759634efe94b940845ea3bd8ab0e2f6",
+        "@markup-carve/carve": "github:markup-carve/carve-js#f920e3444d2c35a5570659c60be33b50912003d9",
         "esbuild": "^0.28.2",
         "eslint": "^9.39.5",
         "linkedom": "^0.18.13",
@@ -109,7 +109,7 @@
     },
     "module": "./dist/reveal-carve.mjs",
     "dependencies": {
-        "@markup-carve/carve-grammars": "github:markup-carve/carve-grammars#31215996ebba0cad12d958275ba87fad1d99991a",
+        "@markup-carve/carve-grammars": "github:markup-carve/carve-grammars#89b0aeef324a6a189c05652b5e285023ca80ace8",
         "yaml": "^2.9.1"
     },
     "types": "./types/plugin.d.ts"
