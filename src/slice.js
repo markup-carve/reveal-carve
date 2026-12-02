@@ -27,6 +27,10 @@ export const DEFAULTS = {
     moveCodeAttributes: true,
 };
 
+const METADATA = 'metadata';
+// C2-B-164: three hyphens and one format word, glued or after one space.
+const METADATA_OPENER = /^--- ?[A-Za-z0-9]+[ \t]*$/;
+
 /**
  * The slide separators of `source`, as `[start, end)` string offsets: a separator inside a fence or right
  * below a `% in-slide-rule` comment is not one.
@@ -35,11 +39,17 @@ export function slideSeparators(source, separator) {
     const fenced = [];
     let open = null;
     let offset = 0;
+    let previous = '';
 
     for (const line of source.split('\n')) {
         const text = line.replace(/\r$/, '');
         const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text);
-        if (open) {
+        if (open === METADATA) {
+            fenced.push([offset, offset + text.length]);
+            if (/^---[ \t]*$/.test(text)) {
+                open = null;
+            }
+        } else if (open) {
             fenced.push([offset, offset + text.length]);
             if (match && match[1][0] === open[0] && match[1].length >= open.length && !match[2].trim()) {
                 open = null;
@@ -47,7 +57,12 @@ export function slideSeparators(source, separator) {
         } else if (match) {
             open = match[1];
             fenced.push([offset, offset + text.length]);
+        } else if (METADATA_OPENER.test(text) && (!previous.trim() || /^\{.*\}[ \t]*$/.test(previous))) {
+            // C2-B-232: a typed metadata block after line 1; its `---` closer is no slide separator.
+            open = METADATA;
+            fenced.push([offset, offset + text.length]);
         }
+        previous = text;
         offset += line.length + 1;
     }
 
