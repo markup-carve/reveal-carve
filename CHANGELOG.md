@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 Decks are written in Carve 0.2, and `reveal-carve upgrade` rewrites Carve 0.1 decks.
 
 ### Breaking
@@ -28,6 +30,9 @@ Decks are written in Carve 0.2, and `reveal-carve upgrade` rewrites Carve 0.1 de
 - `imgFence` renders `img` and `image` fences with sanitized SVG content (#53).
 - Code blocks map Carve line options to reveal.js line numbers and highlights; an explicit `data-line-numbers` keeps priority (#72).
 - Pages render the late Carve 0.2 syntax: leaf extension lines (`::youtube[ID]`), glued div names (`:::note`) and snippets (#73).
+
+**Full Changelog**: https://github.com/markup-carve/reveal-carve/compare/0.1.6...0.2.0
+
 
 ## [0.1.6] - 2026-11-12
 
