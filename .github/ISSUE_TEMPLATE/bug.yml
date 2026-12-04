@@ -21,7 +21,7 @@ body:
     id: versions
     attributes:
       label: Versions
-      placeholder: "reveal-carve 0.1.0, @markup-carve/carve 0.1.7, reveal.js 6.0.2, node 22"
+      placeholder: "reveal-carve 0.2.0, @markup-carve/carve 0.2.0, reveal.js 6.0.2, node 22"
     validations:
       required: true
   - type: dropdown

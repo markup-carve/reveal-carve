@@ -4,8 +4,8 @@ reveal.js ships a Markdown plugin, and it works well. This page compares it with
 Carve so you can pick the one that fits your deck, and it includes the cases
 where Markdown is the better choice.
 
-The behavior described here was checked against reveal.js 6.0.2 and
-`@markup-carve/carve` 0.1.7.
+The behavior described here applies to reveal.js 6.0.2 and
+`@markup-carve/carve` 0.2.0.
 
 ## The short version
 
@@ -123,9 +123,9 @@ mistakes:
 |---|---|---|
 | bold | `**bold**` | `*bold*` |
 | italic | `*italic*` or `_italic_` | `/italic/` |
-| underline | not available | `_underline_` |
-| strikethrough | `~~struck~~` | `~struck~` |
-| highlight | not available | `=marked=` |
+| underline | not available | `{_underline_}` |
+| strikethrough | `~~struck~~` | `{~struck~}` |
+| highlight | not available | `{=marked=}` |
 | superscript | not available | `{^sup^}` |
 
 **This costs you something.** Your fingers know Markdown, so in the first week
