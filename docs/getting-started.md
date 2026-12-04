@@ -34,6 +34,10 @@ talk/
 Chapters are joined in file-name order, so the running order is what a directory
 listing shows, and reordering is renaming.
 
+Separate slides within a chapter with `---` or `***` on its own line. Carve
+spells thematic breaks as `***`, so keep slide separators in deck files as
+written. The `upgrade` command preserves the separators when converting a deck.
+
 ## Watch it while you write
 
 The deck loads reveal.js and the theme from next to itself, so copy them in once:
