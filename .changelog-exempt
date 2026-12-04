@@ -1,0 +1,2 @@
+# Merges left out of the CHANGELOG on purpose, one per line as `<number>: <reason>`.
+70: branch name in docs, CI and one error text after next2 became main
