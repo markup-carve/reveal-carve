@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { parseSlide, renderDeck, renderSlide, unwrapSections } from '../src/slice.js';
+import { DEFAULTS, parseSlide, renderDeck, renderSlide, splitSlidesSource, unwrapSections } from '../src/slice.js';
 
 // A stand-in for the Carve engine: enough structure to assert on, no dependency.
 const render = (text) => `<section id="x"><p>${text.trim()}</p></section>`;
@@ -103,4 +103,16 @@ test('a slide without directives still renders', () => {
     const html = renderSlide('Just text\n', render);
 
     assert.equal(html, '<section>\n<p>Just text</p>\n</section>');
+});
+
+test('a typed metadata block keeps its closer out of the slide separators (C2-B-232)', () => {
+    const source = '= One\n\n{#meta}\n---yaml\nauthor: Ada\n---\n\n::: note\nx\n:::\n\n---\n\n= Two\n';
+    const slides = splitSlidesSource(source, DEFAULTS.separator);
+    assert.equal(slides.length, 2);
+    assert.match(slides[0], /---yaml\nauthor: Ada\n---\n\n::: note/);
+});
+
+test('a typed opener that a paragraph line glues to is text, so the next rule still separates', () => {
+    const slides = splitSlidesSource('text\n---yaml\nmore\n\n---\n\nnext\n', DEFAULTS.separator);
+    assert.equal(slides.length, 2);
 });

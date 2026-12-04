@@ -27,6 +27,10 @@ export const DEFAULTS = {
     moveCodeAttributes: true,
 };
 
+const METADATA = 'metadata';
+// C2-B-164: three hyphens and one format word, glued or after one space.
+const METADATA_OPENER = /^--- ?[A-Za-z0-9]+[ \t]*$/;
+
 /**
  * The slide separators of `source`, as `[start, end)` string offsets: a separator inside a fence or right
  * below a `% in-slide-rule` comment is not one.
@@ -35,11 +39,17 @@ export function slideSeparators(source, separator) {
     const fenced = [];
     let open = null;
     let offset = 0;
+    let previous = '';
 
     for (const line of source.split('\n')) {
         const text = line.replace(/\r$/, '');
         const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text);
-        if (open) {
+        if (open === METADATA) {
+            fenced.push([offset, offset + text.length]);
+            if (/^---[ \t]*$/.test(text)) {
+                open = null;
+            }
+        } else if (open) {
             fenced.push([offset, offset + text.length]);
             if (match && match[1][0] === open[0] && match[1].length >= open.length && !match[2].trim()) {
                 open = null;
@@ -47,7 +57,12 @@ export function slideSeparators(source, separator) {
         } else if (match) {
             open = match[1];
             fenced.push([offset, offset + text.length]);
+        } else if (METADATA_OPENER.test(text) && (!previous.trim() || /^\{.*\}[ \t]*$/.test(previous))) {
+            // C2-B-232: a typed metadata block after line 1; its `---` closer is no slide separator.
+            open = METADATA;
+            fenced.push([offset, offset + text.length]);
         }
+        previous = text;
         offset += line.length + 1;
     }
 
@@ -170,9 +185,32 @@ export const CODE_ATTRIBUTES = [
 ];
 
 export function moveCodeAttributes(html, names = CODE_ATTRIBUTES) {
-    return html.replace(/<pre([^>]*)>(\s*)<code([^>]*)>/g, (match, preAttrs, gap, codeAttrs) => {
+    return html.replace(/<pre([^>]*)>(\s*)<code([^>]*)>/g, (match, preAttrs, gap, codeAttrs, offset) => {
         let remaining = preAttrs;
         let moved = '';
+        const figureAttrs = html.slice(0, offset).match(/<figure([^>]*)>\s*$/)?.[1] ?? '';
+        const sourceAttrs = `${figureAttrs} ${preAttrs}`;
+
+        const attribute = (raw, name) => raw.match(new RegExp(`\\s${name}="([^"]*)"`, 'i'))?.[1];
+        const hasAttribute = (raw, name) => new RegExp(`\\s${name}(?:=|\\s|$)`, 'i').test(raw);
+        const numbered = /(?:^|\s)line-numbers(?:\s|$)/.test(`${attribute(figureAttrs, 'class') ?? ''} ${attribute(preAttrs, 'class') ?? ''}`);
+        const explicit = hasAttribute(sourceAttrs, 'data-line-numbers') || hasAttribute(codeAttrs, 'data-line-numbers');
+        const highlight = attribute(preAttrs, 'data-highlight') ?? attribute(figureAttrs, 'data-highlight');
+        const start = attribute(preAttrs, 'data-line-start') ?? attribute(figureAttrs, 'data-line-start');
+
+        if (!explicit && highlight && /^(?:[1-9]\d*(?:-[1-9]\d*)?)(?:,(?:[1-9]\d*(?:-[1-9]\d*)?))*$/.test(highlight)) {
+            moved += ` data-line-numbers="${highlight}"`;
+        } else if (!explicit && numbered) {
+            moved += ' data-line-numbers=""';
+        }
+        if (!hasAttribute(sourceAttrs, 'data-ln-start-from') && !hasAttribute(codeAttrs, 'data-ln-start-from') && start && /^[1-9]\d*$/.test(start)) {
+            moved += ` data-ln-start-from="${start}"`;
+        }
+        for (const name of ['data-line-numbers', 'data-ln-start-from']) {
+            if (hasAttribute(figureAttrs, name) && !hasAttribute(preAttrs, name) && !hasAttribute(codeAttrs, name)) {
+                moved += figureAttrs.match(new RegExp(`\\s${name}(?:="[^"]*")?`, 'i'))?.[0] ?? '';
+            }
+        }
 
         for (const name of names) {
             const pattern = new RegExp(`\\s${name}(="[^"]*")?`, 'i');

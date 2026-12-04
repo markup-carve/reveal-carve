@@ -5,13 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-11-27
+## [0.2.0] - 2026-12-04
 
 Decks are written in Carve 0.2, and `reveal-carve upgrade` rewrites Carve 0.1 decks.
 
 ### Breaking
 
-- Requires the Carve 0.2 engine (`@markup-carve/carve` 0.2): rendering goes through `render()`, includes through the 0.2 include resolver, and the browser bundle carries the standard extensions of `@markup-carve/carve/extensions` (#50).
+- Requires the Carve 0.2 engine (`@markup-carve/carve` 0.2): rendering goes through `render()`, includes through the 0.2 include resolver, and the browser bundle carries the standard extensions of `@markup-carve/carve/extensions` (#50, #51).
 - A tab is written `::: tab "Label"`. The tabs render as 0.2 radio groups, not the 0.1 `aria` mode (#50).
 - The 0.1 `headingLevelShift()` extension is gone; set the render option `headingShift` instead (#67).
 - `import` writes canonical 0.2 Carve (`=` headings, `carve fmt` spacing), so `check` passes on its output; HTML comments still become Carve comments (#50).
@@ -22,13 +22,17 @@ Decks are written in Carve 0.2, and `reveal-carve upgrade` rewrites Carve 0.1 de
 - Speaker notes are found when `carve fmt` indents `%% notes` under a list, as 0.2 does, and agendas and heading splits read `=` headings (#50).
 - A slide separator inside a code fence no longer splits the slide, and an imported thematic rule under `***` separators stays a rule (#52).
 - `tableOfContents`, `headingPermalinks`, `headingNumbers` and `externalLinks` take effect when asked for (#55).
+- The closing `---` of a typed metadata block no longer splits the slide (#73).
 
 ### Improvements
 
 - `reveal-carve upgrade` rewrites Carve 0.1 decks and their included files as 0.2, slide by slide; it only reports unless `--write`, and writes all files or none (#66).
 - `imgFence` renders `img` and `image` fences with sanitized SVG content (#53).
+- Code blocks map Carve line options to reveal.js line numbers and highlights; an explicit `data-line-numbers` keeps priority (#72).
+- Pages render the late Carve 0.2 syntax: leaf extension lines (`::youtube[ID]`), glued div names (`:::note`) and snippets (#73).
 
 **Full Changelog**: https://github.com/markup-carve/reveal-carve/compare/0.1.6...0.2.0
+
 
 ## [0.1.6] - 2026-11-12
 
