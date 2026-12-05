@@ -63,11 +63,16 @@ export function readFrontmatter(source) {
     if (Object.hasOwn(data, 'reveal')) {
         mapping(data.reveal, 'reveal');
         for (const key of Object.keys(data.reveal)) {
-            if (!['theme', 'darkTheme', 'renderers'].includes(key)) {
+            if (!['theme', 'darkTheme', 'renderers', 'legacyDashSeparator'].includes(key)) {
                 throw new FrontmatterError(`unknown reveal setting "${key}".`);
             }
             const value = data.reveal[key];
-            if (key === 'renderers') {
+            if (key === 'legacyDashSeparator') {
+                if (typeof value !== 'boolean') {
+                    throw new FrontmatterError('reveal.legacyDashSeparator must be true or false.');
+                }
+                options.legacyDashSeparator = value;
+            } else if (key === 'renderers') {
                 if (!Array.isArray(value) || value.some((name) => !['mermaid', 'katex'].includes(name))) {
                     throw new FrontmatterError('reveal.renderers must be a list of mermaid and/or katex.');
                 }

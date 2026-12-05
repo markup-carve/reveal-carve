@@ -8,7 +8,7 @@ afterEach(teardownDom);
 
 test('converts an inline deck into slides', async () => {
     const { document } = setupDom(
-        '<section data-carve><textarea data-template>one\n\n---\n\ntwo</textarea></section>',
+        '<section data-carve><textarea data-template>one\n\n***\n\ntwo</textarea></section>',
     );
     const deck = fakeDeck(document, { carve: { carve: fakeEngine() } });
 

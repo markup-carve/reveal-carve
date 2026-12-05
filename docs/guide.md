@@ -119,7 +119,7 @@ Inline sources work too:
     <textarea data-template>
         # Title
 
-        ---
+        ***
 
         ## Second slide
     </textarea>
@@ -151,7 +151,8 @@ reveal-carve upgrade slides/ --write                   # rewrite Carve 0.1 decks
 | `--title`, `--theme`, `--lang` | page title, reveal theme (default `white`), `<html lang>` |
 | `--reveal-base` | path to reveal's `dist`, default `node_modules/reveal.js/dist` |
 | `--css`, `--js` | extra stylesheets and scripts, repeatable |
-| `--split-at-heading N` | start a new slide at every level-N heading instead of `---` |
+| `--split-at-heading N` | start a new slide at every level-N heading instead of `***` |
+| `--legacy-dash-separator` | also split on 0.1 `---` boundaries while migrating |
 | `--animate-lists` | every list reveals one item at a time |
 | `--include-root DIR` | directory includes may not escape, default: the source's own |
 | `--no-includes` | leave `{{ path }}` as literal text |
@@ -169,7 +170,7 @@ reveal-carve upgrade slides/ --write                   # rewrite Carve 0.1 decks
 | `--no-vertical-separator` | `import`: the Markdown deck has no vertical slides |
 
 `upgrade` runs the Carve engine's 0.1 to 0.2 upgrade over each slide, so the
-`---` and `--` separators and the frontmatter stay as written, and follows
+`---` boundaries become `***`; vertical `--` separators and frontmatter stay as written. The command follows
 `{{ path }}` includes (inside `--include-root`) to upgrade the included files
 too. A deck built with `--extension wikilinks` or `--extension samp` passes the
 same flag to `upgrade`, so `[[Page]]` and the 0.1 `samp` form are respelled
@@ -182,7 +183,7 @@ a 0.1 deck: the input is read as Carve 0.1, so a second run on 0.2 text that
 uses 0.2-only syntax such as `= Heading` escapes it.
 
 `import` converts each slide of a reveal.js Markdown deck with Carve's Markdown
-importer and writes the slide separators back as `---` and `--`. `Note:` becomes
+importer and writes the slide separators as `***` and `--`. `Note:` becomes
 `%% notes`, a `<!-- .slide: -->` comment becomes `%% attr:`, and line steps in a
 fence info string (`js [1-3|5]`) become a `data-line-numbers` attribute line. A
 `<!-- .element: -->` comment stays an HTML comment and is reported, so it can be
@@ -206,7 +207,7 @@ buildPage({
 
 | Syntax | Meaning |
 |---|---|
-| `---` on its own line | next slide |
+| `***` on its own line | next slide |
 | `--` on its own line | next slide in a vertical stack |
 | `%% class: center big` | CSS classes for this slide |
 | `%% attr: data-background="#fff"` | raw attributes for this slide's `<section>` |

@@ -23,12 +23,12 @@ Written in Carve, shown with reveal.js.
 Speaker notes live under the slide. They reach the speaker view and the handout,
 never the screen.
 
----
+***
 %% toc
 
 == Agenda
 
----
+***
 
 == The first slide
 
@@ -67,7 +67,7 @@ ${FENCE}
 :::
 ::::
 
----
+***
 
 == What changed
 
@@ -80,7 +80,7 @@ ${FENCE}php
  ]);
 ${FENCE}
 
----
+***
 
 {{ partials/thanks.crv }}
 `;

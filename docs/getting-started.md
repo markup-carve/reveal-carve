@@ -34,9 +34,10 @@ talk/
 Chapters are joined in file-name order, so the running order is what a directory
 listing shows, and reordering is renaming.
 
-Separate slides within a chapter with `---` or `***` on its own line. Carve
-spells thematic breaks as `***`, so keep slide separators in deck files as
-written. The `upgrade` command preserves the separators when converting a deck.
+Separate slides within a chapter with `***` on its own line. It is also Carve
+0.2's thematic break, so the boundary remains visible outside reveal.js.
+For a 0.1 deck that uses `---`, run `carve upgrade` or pass
+`--legacy-dash-separator` while migrating.
 
 ## Watch it while you write
 
@@ -64,10 +65,8 @@ npx reveal-carve agenda slides --budget 90
 valid Carve comment, so the speaker notes simply never appear. `agenda` adds up
 the `%% minutes:` in the deck and fails when the total runs past the budget.
 
-Do not run `carve fmt -w` on a deck file. Carve reads a `---` slide separator
-as a thematic break, and newer Carve writers spell that `***`, which turns the
-whole deck into one slide. `check` runs `carve fmt --check` with the separators
-set aside, so it only reports changes inside the slides.
+`carve fmt -w` keeps `***` boundaries. `check` also runs `carve fmt --check`
+and checks the deck rules.
 
 ## Build and print
 

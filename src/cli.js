@@ -23,7 +23,7 @@ import { buildHandout } from './handout.js';
 import { formatFindings, lintSource, maskSeparators, separatorLines } from './lint.js';
 import { serve } from './dev.js';
 import { carveRenderer, extensionSpec, missingRenderers, resolveExtensions } from './extensions.js';
-import { deckMinutes } from './slice.js';
+import { deckMinutes, hasLegacyDashBoundary } from './slice.js';
 import { exportPdf } from './pdf.js';
 import { importMarkdownDeck } from './import.js';
 import { vendorAssets } from './vendor.js';
@@ -126,6 +126,9 @@ const render = (text) => carveRenderer(carve, extensions, { sections: false, ...
 
 function buildOnce() {
     refreshSettings();
+    if (hasLegacyDashBoundary(readSource(source, options), options)) {
+        console.warn('[reveal-carve] A --- line is prose in Carve 0.2. Run carve upgrade for 0.1 decks, or use --legacy-dash-separator.');
+    }
     if (options.slidesOnly) {
         writeFileSync(target, `${buildSlides(source, render, options)}\n`, 'utf8');
 

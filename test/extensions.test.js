@@ -73,14 +73,14 @@ test('reads the first heading of a slide', () => {
 });
 
 test('sums the planned minutes of a deck', () => {
-    const plan = deckMinutes('%% minutes: 20\n\n## A\n\n---\n\n%% minutes: 40\n\n## B\n');
+    const plan = deckMinutes('%% minutes: 20\n\n## A\n\n***\n\n%% minutes: 40\n\n## B\n');
 
     assert.equal(plan.total, 60);
     assert.equal(plan.planned, 2);
 });
 
 test('a toc slide lists the other slides', () => {
-    const slides = renderDeck('%% toc\n\n## Agenda\n\n---\n\n## First\n\n---\n\n## Second\n', render);
+    const slides = renderDeck('%% toc\n\n## Agenda\n\n***\n\n## First\n\n***\n\n## Second\n', render);
 
     assert.match(slides[0], /First/);
     assert.match(slides[0], /Second/);
@@ -88,7 +88,7 @@ test('a toc slide lists the other slides', () => {
 });
 
 test('a toc slide carries the planned minutes alongside each entry', () => {
-    const slides = renderDeck('%% toc\n\n## Agenda\n\n---\n\n%% minutes: 15\n\n## First\n', render);
+    const slides = renderDeck('%% toc\n\n## Agenda\n\n***\n\n%% minutes: 15\n\n## First\n', render);
 
     assert.match(slides[0], /First \[15 min\]/);
 });

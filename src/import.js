@@ -55,7 +55,7 @@ export function importMarkdownDeck(markdown, { engine, ...options } = {}) {
         return slides.join('\n\n--\n\n');
     }).filter(Boolean);
 
-    return { source: canonicalDeck(`${stacks.join('\n\n---\n\n')}\n`, engine), slides: count, warnings };
+    return { source: canonicalDeck(`${stacks.join('\n\n***\n\n')}\n`, engine), slides: count, warnings };
 }
 
 /**

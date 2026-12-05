@@ -14,7 +14,7 @@
 import { readFrontmatter } from './frontmatter.js';
 import { splitFrontmatter } from './frontmatter-split.js';
 
-import { DEFAULTS, parseSlide, splitSlidesSource } from './slice.js';
+import { DEFAULTS, deckSeparator, hasLegacyDashBoundary, parseSlide, splitSlidesSource } from './slice.js';
 
 // `chapter` is not written by hand: the build step puts it at the head of every
 // chapter file so an agenda can list chapters. It is linted as known all the
@@ -39,16 +39,14 @@ function slideLines(source, separator) {
 /**
  * The 1-based lines a deck splits on, outside its frontmatter.
  *
- * Carve reads such a `---` as a thematic break, which its canonical writer
- * spells `***` (carve#4973), so `carve fmt` and `carve lint` would flag every
- * slide boundary.
+ * A legacy `---` boundary may need masking for the 0.1 compatibility setting.
  *
  * @param {string} source
  * @param {{separator?: string}} [options]
  * @returns {Set<number>}
  */
 export function separatorLines(source, options = {}) {
-    const separator = new RegExp(`^(?:${options.separator || DEFAULTS.separator})$`);
+    const separator = new RegExp(`^(?:${deckSeparator(options)})$`);
     const { block, source: body } = splitFrontmatter(source);
     const skip = block === null ? 0 : source.slice(0, source.length - body.length).split('\n').length - 1;
     const found = new Set();
@@ -85,8 +83,12 @@ export function lintSource(source, options = {}) {
     } catch (error) {
         return [{ level: 'error', line: 1, code: 'frontmatter', message: error.message }];
     }
-    const config = { ...DEFAULTS, ...options };
+    const config = { ...DEFAULTS, ...options, separator: deckSeparator(options) };
     const findings = [];
+    if (hasLegacyDashBoundary(source, options)) {
+        findings.push({ level: 'warning', line: 0, code: 'legacy-dash-separator',
+            message: 'A --- line is prose in Carve 0.2. Run carve upgrade for 0.1 decks, or use --legacy-dash-separator.' });
+    }
     const { lines } = slideLines(source, config.separator);
 
     for (const { line, text } of lines) {
@@ -145,7 +147,7 @@ export function lintSource(source, options = {}) {
 
         // Only lines inside a fence count: a sentence with brackets in it is prose,
         // and an earlier heuristic that guessed from punctuation flagged exactly that.
-        const fences = slide.body.match(/^([`~]{3,})[^\n]*\n([\s\S]*?)^\1[^\n]*$/gm) || [];
+        const fences = slide.body.match(/^(`{3,})[^\n]*\n([\s\S]*?)^\1[^\n]*$/gm) || [];
         const longest = fences
             .flatMap((block) => block.split('\n').slice(1, -1))
             .reduce((max, text) => Math.max(max, text.length), 0);

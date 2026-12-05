@@ -209,7 +209,7 @@ extension of it.
 
 | | Markdown plugin | reveal-carve |
 |---|---|---|
-| Horizontal separator | `---`, configurable | `---`, configurable |
+| Horizontal separator | `---`, configurable | `***`, configurable; legacy `---` opt-in |
 | Vertical separator | off by default | on by default (`--`) |
 | Speaker notes | `Note:` at column 0 | `%% notes` |
 | Slide classes | `<!-- .slide: -->` | `%% class:` |
@@ -230,14 +230,14 @@ extension of it.
 
 `reveal-carve import deck.md slides/deck.crv` converts an existing deck. Each
 slide goes through Carve's Markdown importer on its own, and the separators are
-written back as `---` and `--`:
+written back as `***` and `--`:
 
 | Markdown plugin | After `import` |
 |---|---|
 | `Note:` | `%% notes` |
 | `<!-- .slide: data-background="#123" -->` | `%% attr: data-background="#123"` |
 | fence info `js [1-3\|5]` | `{data-line-numbers="1-3\\|5"}` above the fence |
-| `***` inside a slide | `***` (a `---` there would split the slide) |
+| `***` inside a slide | `% in-slide-rule` above `***`, so the rule stays on that slide |
 | `<!-- .element: class="fragment" -->` | left as an HTML comment, and reported |
 
 If the deck set its own `data-separator`, `data-separator-vertical` or

@@ -24,8 +24,9 @@ renders through any other Carve tool. A mistyped one is silent - that is what
 | `%% toc: chapters` | an agenda of chapters rather than of slides |
 | `%% chapter: Name` | written by the build step, not by hand |
 
-Separators: `---` starts the next slide, `--` the next slide in a vertical
-stack. `--split-at-heading N` starts one at every level-N heading instead.
+Separators: `***` starts the next slide, `--` the next slide in a vertical
+stack. Use `--legacy-dash-separator` to read 0.1 decks with `---` boundaries;
+`carve upgrade` converts those boundaries to `***`. `--split-at-heading N` starts one at every level-N heading instead.
 
 ## Attributes on a block
 
@@ -77,6 +78,7 @@ them.
 | `--smart-quotes LOCALE` | locale-aware quotation marks |
 | `--element CLASS=ELEMENT` | render a container class as a real element |
 | `--split-at-heading N` | a new slide at every level-N heading |
+| `--legacy-dash-separator` | also split on 0.1 `---` boundaries |
 | `--animate-lists` | every list reveals one item at a time |
 | `--include-root DIR` | directory includes may not escape |
 | `--no-includes` | leave `{{ path }}` as literal text |

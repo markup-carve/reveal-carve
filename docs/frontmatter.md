@@ -31,6 +31,7 @@ Make time for practice.
 | `reveal.theme` | Reveal theme name, such as `white` |
 | `reveal.darkTheme` | Second theme name, such as `black`, with a theme switch |
 | `reveal.renderers` | List containing `mermaid`, `katex`, or both; `[]` disables them |
+| `reveal.legacyDashSeparator` | `true` also splits on Carve 0.1 `---` boundaries |
 
 Theme values are names, not paths. Title and language must be nonempty strings.
 Unknown settings inside `reveal` are errors. Other top-level metadata, such as

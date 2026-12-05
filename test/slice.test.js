@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { DEFAULTS, parseSlide, renderDeck, renderSlide, splitSlidesSource, unwrapSections } from '../src/slice.js';
+import { carve } from './helpers/engine.js';
 
 // A stand-in for the Carve engine: enough structure to assert on, no dependency.
 const render = (text) => `<section id="x"><p>${text.trim()}</p></section>`;
@@ -37,14 +38,31 @@ test('renders notes into an aside', () => {
 });
 
 test('splits a document into slides', () => {
-    const slides = renderDeck('One\n\n---\n\nTwo\n\n---\n\nThree\n', render);
+    const slides = renderDeck('One\n\n***\n\nTwo\n\n***\n\nThree\n', render);
 
     assert.equal(slides.length, 3);
     assert.match(slides[1], /<p>Two<\/p>/);
 });
 
+test('literal tilde runs do not hide a star slide boundary (#79)', () => {
+    assert.equal(splitSlidesSource('A\n~~~\n***\nB', DEFAULTS.separator).length, 2);
+    assert.equal(splitSlidesSource('A\n~~~~code\n***\nB', DEFAULTS.separator).length, 2);
+});
+
+test('dash boundaries need the 0.1 legacy setting (#80)', () => {
+    const source = 'A\n\n---\n\nB\n\n***\n\nC';
+    assert.equal(renderDeck(source, render).length, 2);
+    assert.equal(renderDeck(source, render, { legacyDashSeparator: true }).length, 3);
+});
+
+test('Carve render shows a thematic break where the deck splits (#80)', () => {
+    const source = '= One\n\n***\n\n= Two\n\n***\n\n= Three\n';
+    assert.equal(renderDeck(source, (text) => carve.render(text, { sections: false })).length, 3);
+    assert.equal((carve.render(source, { sections: false }).match(/<hr>/g) || []).length, 2);
+});
+
 test('splits on the canonical Carve 0.2 thematic break too', () => {
-    const slides = renderDeck('One\n\n---\n\nTwo\n\n***\n\nThree\n', render);
+    const slides = renderDeck('One\n\n---\n\nTwo\n\n***\n\nThree\n', render, { legacyDashSeparator: true });
 
     assert.equal(slides.length, 3);
     assert.match(slides[2], /<p>Three<\/p>/);
@@ -52,7 +70,7 @@ test('splits on the canonical Carve 0.2 thematic break too', () => {
 
 test('keeps marked in-slide rules inside LF and CRLF decks', () => {
     for (const newline of ['\n', '\r\n']) {
-        const source = ['One', '', '% in-slide-rule', '', '***', '', '---', '', 'Two'].join(newline);
+        const source = ['One', '', '% in-slide-rule', '', '***', '', '***', '', 'Two'].join(newline);
         const slides = renderDeck(source, render);
 
         assert.equal(slides.length, 2, JSON.stringify(newline));
@@ -61,7 +79,7 @@ test('keeps marked in-slide rules inside LF and CRLF decks', () => {
 });
 
 test('keeps slide separators inside fenced code on their slide', () => {
-    for (const fence of ['````', '~~~~']) {
+    for (const fence of ['````']) {
         for (const indent of ['', '   ']) {
             const source = ['One', '', `${indent}${fence}text`, 'hello', '***', '---', 'world', `${indent}${fence}`, '', '***', '', 'Two'].join('\n');
             const slides = renderDeck(source, render);
@@ -87,7 +105,7 @@ test('nests a vertical stack in one outer section', () => {
 });
 
 test('leaves a three-dash separator out of the vertical split', () => {
-    const slides = renderDeck('One\n\n---\n\nTwo\n', render);
+    const slides = renderDeck('One\n\n---\n\nTwo\n', render, { legacyDashSeparator: true });
 
     assert.equal(slides.length, 2);
     assert.ok(!slides[0].includes('Two'));
@@ -106,13 +124,13 @@ test('a slide without directives still renders', () => {
 });
 
 test('a typed metadata block keeps its closer out of the slide separators (C2-B-232)', () => {
-    const source = '= One\n\n{#meta}\n---yaml\nauthor: Ada\n---\n\n::: note\nx\n:::\n\n---\n\n= Two\n';
+    const source = '= One\n\n{#meta}\n---yaml\nauthor: Ada\n---\n\n::: note\nx\n:::\n\n***\n\n= Two\n';
     const slides = splitSlidesSource(source, DEFAULTS.separator);
     assert.equal(slides.length, 2);
     assert.match(slides[0], /---yaml\nauthor: Ada\n---\n\n::: note/);
 });
 
 test('a typed opener that a paragraph line glues to is text, so the next rule still separates', () => {
-    const slides = splitSlidesSource('text\n---yaml\nmore\n\n---\n\nnext\n', DEFAULTS.separator);
+    const slides = splitSlidesSource('text\n---yaml\nmore\n\n***\n\nnext\n', DEFAULTS.separator);
     assert.equal(slides.length, 2);
 });

@@ -3,12 +3,12 @@
  *
  * The engine's upgrade reads a whole document, where a slide separator is a
  * thematic break it respells as `***`. So the deck is cut at its separators
- * first, each slide is upgraded on its own, and the separators, the blank lines
- * around them and the frontmatter go back exactly as written.
+ * first, each slide is upgraded on its own, and 0.1 dash separators become
+ * 0.2 star separators. Blank lines and frontmatter stay as written.
  */
 
 import { splitFrontmatter } from './frontmatter-split.js';
-import { DEFAULTS, slideSeparators } from './slice.js';
+import { DEFAULTS, LEGACY_SEPARATOR, slideSeparators } from './slice.js';
 
 const CHECK_ORDER = ['pass', 'explained', 'mismatch'];
 const REGISTERED = ['wikilinks', 'samp'];
@@ -25,7 +25,7 @@ const REGISTERED = ['wikilinks', 'samp'];
  *   records: Array<object>, engine01: string }}
  */
 export function upgradeDeck(source, { upgrade, separator, verticalSeparator, extensions = [] } = {}) {
-    const horizontal = separator || DEFAULTS.separator;
+    const horizontal = separator || LEGACY_SEPARATOR;
     const vertical = verticalSeparator === undefined ? DEFAULTS.verticalSeparator : verticalSeparator;
     const registeredExtensions = extensions
         .map((extension) => (typeof extension === 'string' ? extension : extension?.name))
@@ -50,7 +50,7 @@ export function upgradeDeck(source, { upgrade, separator, verticalSeparator, ext
         const core = /^((?:[ \t]*\r?\n)*)([\s\S]*?)((?:\r?\n[ \t]*)*)$/.exec(text);
 
         if (keep || !core[2].trim()) {
-            output += text;
+            output += keep && !separator ? text.replace('---', '***') : text;
             continue;
         }
 

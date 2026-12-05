@@ -88,7 +88,7 @@ export function readDeckSource(source, options = {}) {
 
             return `%% chapter: ${title}\n\n${text}`;
         })
-        .join('\n\n---\n\n');
+        .join('\n\n***\n\n');
 
     return { source: text, options: {} };
 }

@@ -20,7 +20,7 @@
 
 import { readRenderers, splitFrontmatter } from './frontmatter-split.js';
 import { managedRenderers } from './renderer-runtime.js';
-import { renderDeck, DEFAULTS } from './slice.js';
+import { renderDeck, DEFAULTS, deckSeparator } from './slice.js';
 import { carveRenderer, extensionSpec, missingRenderers, resolveExtensions } from './extensions.js';
 import { setupTabs } from './tabs.js';
 import { setupTimer } from './timer.js';
@@ -38,7 +38,7 @@ function dedent(text) {
 
 function readOptions(section, config) {
     return {
-        separator: section.getAttribute('data-separator') || config.separator || DEFAULTS.separator,
+        separator: section.getAttribute('data-separator') || deckSeparator(config),
         verticalSeparator:
             section.getAttribute('data-separator-vertical')
             || config.verticalSeparator

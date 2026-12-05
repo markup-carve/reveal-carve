@@ -8,11 +8,11 @@ One file per chapter, ordered by file name.
 
 `demo/decks/` holds three files. The build joins them in name order, so the running order is visible in a directory listing.
 
----
+***
 
 {{ ../partials/house-rules.crv }}
 
----
+***
 
 == Why chapters
 

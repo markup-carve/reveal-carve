@@ -12,7 +12,10 @@ Requires Node.js 20 or newer, `@markup-carve/carve` 0.2, and reveal.js 4 or newe
 
 ## Usage
 
-Create a starter deck:
+Create a starter deck. Separate slides with `***`, the Carve 0.2 thematic break.
+For a 0.1 deck with `---` boundaries, run `carve upgrade` or enable
+`--legacy-dash-separator` while migrating.
+
 
 ```sh
 npx reveal-carve init talk

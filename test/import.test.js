@@ -39,7 +39,7 @@ test('converts each slide and keeps the separators', () => {
     assert.match(source, /Some \*bold\* and \/emphasized\/ text\./);
     // C2-W-035: the 0.2 writer spells headings with `=`. C2-W-085: the deck is written in
     // canonical form, with no blank line between a break and the comment under it.
-    assert.match(source, /\n\n---\n%% attr: data-background="#ff0000"\n\n== Second/);
+    assert.match(source, /\n\n\*\*\*\n%% attr: data-background="#ff0000"\n\n== Second/);
     // C2-W-035
     assert.match(source, /```\n\n--\n\n== Down/);
     assert.match(source, /%% notes\n\nSay \/hello\/ first\./);
@@ -91,7 +91,7 @@ test('a --- line inside code stays code, and is reported as a separator', () => 
 
     // C2-W-035
     assert.equal(source, '= Rules\n\n% in-slide-rule\n\n***\n\n```yaml\n---\nkey: value\n```\n');
-    assert.deepEqual(warnings, ['slide 1: a converted line reads as a slide separator; check the slide boundaries']);
+    assert.deepEqual(warnings, []);
 });
 
 test('slide and element comments inside code stay code', () => {
@@ -114,7 +114,7 @@ test('honors custom separators and drops empty slides', () => {
 
     assert.equal(slides, 2);
     // C2-W-035
-    assert.equal(source, '= One\n\n%% notes\n\nspoken\n\n---\n\n= Two\n');
+    assert.equal(source, '= One\n\n%% notes\n\nspoken\n\n***\n\n= Two\n');
 });
 
 test('the import verb writes a Carve deck and reports what it could not convert', () => {

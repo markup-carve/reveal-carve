@@ -18,20 +18,21 @@ after(() => {
     }
 });
 
-function check(source) {
+function check(source, flags = []) {
     const dir = mkdtempSync(join(tmpdir(), 'reveal-carve-check-test-'));
     temporaries.push(dir);
     const file = join(dir, 'deck.crv');
     writeFileSync(file, source);
 
-    return { file, result: spawnSync(process.execPath, [cli, 'check', file], { encoding: 'utf8' }) };
+    return { file, result: spawnSync(process.execPath, [cli, 'check', file, ...flags], { encoding: 'utf8' }) };
 }
 
 test('separator lines are found outside the frontmatter only', () => {
     const source = '---\ntitle: Deck\n---\n# One\n\n---\n\n# Two\n\n--\n\n# Three\n';
 
-    assert.deepEqual([...separatorLines(source)], [6]);
-    assert.deepEqual([...separatorLines('# One\n\n---\n\n# Two\n')], [3]);
+    assert.deepEqual([...separatorLines(source)], []);
+    assert.deepEqual([...separatorLines(source, { legacyDashSeparator: true })], [6]);
+    assert.deepEqual([...separatorLines('# One\n\n***\n\n# Two\n')], [3]);
     assert.deepEqual([...separatorLines('# One\n\n===\n\n# Two\n', { separator: '\\n===\\n' })], [3]);
 });
 
@@ -41,7 +42,7 @@ test('masking writes a separator as *** and keeps a CRLF line end', () => {
 
 test('check accepts the --- slide separator', () => {
     // C2-W-035, C2-W-085: a clean deck is canonical 0.2, `=` headings and a bare `---` frontmatter opener.
-    const { result } = check('---\ntitle: Deck\n---\n\n= One\n\n---\n\n= Two\n\n--\n\n= Three\n');
+    const { result } = check('---\ntitle: Deck\n---\n\n= One\n\n---\n\n= Two\n\n--\n\n= Three\n', ['--legacy-dash-separator']);
 
     assert.equal(result.status, 0, result.stdout);
     assert.doesNotMatch(result.stdout, /thematic-break-spelling|\*\*\*/);
@@ -51,6 +52,18 @@ test('check accepts the canonical *** slide separator', () => {
     const { result } = check('= One\n\n***\n\n= Two\n');
 
     assert.equal(result.status, 0, result.stdout);
+});
+
+test('build warns once for 0.1 dash boundaries without the legacy setting', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'reveal-carve-dash-test-'));
+    temporaries.push(dir);
+    const file = join(dir, 'deck.crv');
+    const target = join(dir, 'deck.html');
+    writeFileSync(file, '= One\n\n---\n\n= Two\n\n---\n\n= Three\n');
+    const result = spawnSync(process.execPath, [cli, 'build', file, target], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal((result.stderr.match(/carve upgrade/g) || []).length, 1);
+    assert.match(result.stderr, /--legacy-dash-separator/);
 });
 
 test('check still reports a slide that carve fmt would change, under the deck path', () => {

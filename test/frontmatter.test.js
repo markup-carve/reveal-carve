@@ -19,7 +19,7 @@ import plugin from '../src/plugin.js';
 import { setupDom, teardownDom, fakeDeck } from './helpers/dom.js';
 
 const header = '---\ntitle: Workshop\nlang: de\nreveal:\n  theme: serif\n  darkTheme: black\n  renderers: []\n---\n';
-const body = '\n# First\n\n%% minutes: 5\n\n---\n\n# Second\n';
+const body = '\n# First\n\n%% minutes: 5\n\n***\n\n# Second\n';
 const render = (text) => carve.render(text, { sections: false });
 const includes = { engine: carve, resolver: fileSystemResolver };
 const temporary = (t) => {
