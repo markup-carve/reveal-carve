@@ -23,7 +23,7 @@ import { buildHandout } from './handout.js';
 import { formatFindings, lintSource, maskSeparators, separatorLines } from './lint.js';
 import { serve } from './dev.js';
 import { carveRenderer, extensionSpec, missingRenderers, resolveExtensions } from './extensions.js';
-import { deckMinutes } from './slice.js';
+import { deckMinutes, hasLegacyDashBoundary } from './slice.js';
 import { exportPdf } from './pdf.js';
 import { importMarkdownDeck } from './import.js';
 import { vendorAssets } from './vendor.js';
@@ -108,6 +108,13 @@ options.dependencies = new Set();
 
 const explicitOptions = { ...options, extensions: [...options.extensions] };
 let extensions = [];
+function optionsForFile(file) {
+    try {
+        return mergeDeckOptions(readFrontmatter(readFileSync(file, 'utf8')).options, options);
+    } catch {
+        return options;
+    }
+}
 function refreshSettings() {
     const metadata = ['build', 'watch', 'pdf', 'agenda', 'handout'].includes(verb)
         && source && !source.endsWith('.html') && statSync(source).isFile()
@@ -126,6 +133,9 @@ const render = (text) => carveRenderer(carve, extensions, { sections: false, ...
 
 function buildOnce() {
     refreshSettings();
+    if (hasLegacyDashBoundary(readSource(source, options), options)) {
+        console.warn('[reveal-carve] A --- line is prose in Carve 0.2. Run carve upgrade for 0.1 decks, or use --legacy-dash-separator.');
+    }
     if (options.slidesOnly) {
         writeFileSync(target, `${buildSlides(source, render, options)}\n`, 'utf8');
 
@@ -151,7 +161,7 @@ try {
             let failed = false;
 
             for (const file of files) {
-                const findings = lintSource(readSource(file, options), options);
+                const findings = lintSource(readSource(file, options), optionsForFile(file));
                 console.log(formatFindings(file, findings));
                 failed = failed || findings.some((finding) => finding.level === 'error');
             }
@@ -281,7 +291,7 @@ try {
                     }
                 }
 
-                const findings = lintSource(readSource(file, options), options);
+                const findings = lintSource(readSource(file, options), optionsForFile(file));
                 console.log(formatFindings(file, findings));
                 failed = failed || findings.some((finding) => finding.level === 'error');
             }

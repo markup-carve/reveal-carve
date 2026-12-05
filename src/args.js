@@ -101,6 +101,9 @@ export function parseArgs(argv) {
             case '--separator':
                 options.separator = argv[++index];
                 break;
+            case '--legacy-dash-separator':
+                options.legacyDashSeparator = true;
+                break;
             case '--vertical-separator':
                 options.verticalSeparator = argv[++index];
                 break;
@@ -206,6 +209,7 @@ Options: --preset training --with mermaid,katex --no-renderers
          --footer "<html>" --footer-file FILE --version MARKER
          --split-at-heading N --animate-lists --slides-only --strict --static
          --no-includes --include-root DIR --no-notes --no-reveal-spoilers
+         --legacy-dash-separator (read 0.1 --- slide boundaries)
 Upgrade: --write (without it, only report what would change)
 Import:  --separator RE --vertical-separator RE --no-vertical-separator
          --notes-separator RE`);

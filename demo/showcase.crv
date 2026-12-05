@@ -8,12 +8,12 @@ Diagrams, charts, math, real SVG, and the parts of the language a deck actually 
 
 Every slide after this one is rendered from Carve source with no raw HTML anywhere.
 
----
+***
 %% toc
 
 == What is in here
 
----
+***
 
 == Mermaid, drawn on the slide
 
@@ -30,7 +30,7 @@ graph LR
 `--extension mermaid`. Carve emits the block, Mermaid draws the SVG.
 :::
 
----
+***
 
 == A sequence, same idea
 
@@ -42,7 +42,7 @@ sequenceDiagram
     Author->>Handout: same source
 ```
 
----
+***
 
 == A chart from data in the source
 
@@ -69,7 +69,7 @@ sequenceDiagram
 `--extension chart`. The JSON is Chart.js configuration, kept in the deck source.
 :::
 
----
+***
 
 == Real SVG, inline in the source
 
@@ -88,7 +88,7 @@ sequenceDiagram
 `--extension imgFence:{"language":"svg"}`. The SVG is sanitized and emitted as a data URI, so nothing external is loaded.
 :::
 
----
+***
 
 == Math
 
@@ -101,7 +101,7 @@ t_{upgrade} = \sum_{i=1}^{n} \left( c_i \cdot d_i \right) + r
 `--extension mathBlock` plus KaTeX on the page.
 :::
 
----
+***
 
 == Footnotes and definitions
 
@@ -112,7 +112,7 @@ CakePHP 5 removed every deprecation that was live in 4.5[^1].
 :: Rector
 : The tool that applies the mechanical part of an upgrade.
 
----
+***
 
 == Task lists and admonitions
 
@@ -125,7 +125,7 @@ CakePHP 5 removed every deprecation that was live in 4.5[^1].
 Run the upgrade tool *before* bumping the dependency. Afterwards it cannot resolve the old class names.
 :::
 
----
+***
 
 == The small type
 
@@ -135,7 +135,7 @@ Text can be {=highlighted=}, struck {~through~}, raised to x{^2^} or lowered to 
 
 Brand red is :color[#d33c43], the muted tone is :color[#6b7280].
 
----
+***
 
 == Quotes and tables
 
@@ -148,7 +148,7 @@ Brand red is :color[#d33c43], the muted tone is :color[#6b7280].
 | Includes | none | `{{ path }}` |
 | Lint | style only | structural |
 
----
+***
 %% class: center
 
 == All of it from one file

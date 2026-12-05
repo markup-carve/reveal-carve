@@ -8,7 +8,7 @@
 
 import { splitFrontmatter } from './frontmatter-split.js';
 
-import { asListItemText, chapterTitles, DEFAULTS, deckMinutes, parseSlide, splitSlidesSource, stripInSlideRuleMarkers } from './slice.js';
+import { asListItemText, chapterTitles, DEFAULTS, deckMinutes, deckSeparator, parseSlide, splitSlidesSource, stripInSlideRuleMarkers } from './slice.js';
 
 /**
  * @param {string} source Carve source of a whole deck
@@ -19,7 +19,7 @@ import { asListItemText, chapterTitles, DEFAULTS, deckMinutes, parseSlide, split
  */
 export function buildHandout(source, toMarkdown, options = {}) {
     source = splitFrontmatter(source).source;
-    const config = { ...DEFAULTS, ...options };
+    const config = { ...DEFAULTS, ...options, separator: deckSeparator(options) };
     const includeNotes = config.notes !== false;
     const label = config.notesLabel || '**Spoken:**';
     const vertical = new RegExp(config.verticalSeparator, 'm');

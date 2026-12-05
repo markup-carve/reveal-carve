@@ -28,6 +28,7 @@ Make time for practice.
 | `reveal.theme` | Reveal theme name, such as `white` |
 | `reveal.darkTheme` | Second theme name, such as `black`, with a theme switch |
 | `reveal.renderers` | List containing `mermaid`, `katex`, or both; `[]` disables them |
+| `reveal.legacyDashSeparator` | `true` also splits on Carve 0.1 `---` boundaries |
 
 Theme values are names, not paths. Title and language must be nonempty strings.
 Unknown settings inside `reveal` are errors. Other top-level metadata, such as
@@ -83,7 +84,7 @@ reveal:
 
 {{ slides/010-opening.crv }}
 
----
+***
 
 {{ slides/020-explain.crv }}
 ```
@@ -105,6 +106,9 @@ Missing libraries fail initialization with a visible renderer error. Explicit
 `carve.renderers` in the plugin configuration overrides source declarations,
 including `[]` to disable them. Custom `carve.render` callbacks still own how
 the source is rendered.
+
+`reveal.legacyDashSeparator: true` also works in a browser source. The host's
+`carve.legacyDashSeparator` setting overrides it.
 
 `buildPage` merges entry settings with its explicit options and prepares managed
 renderer assets. Its supplied `render` callback remains responsible for Carve

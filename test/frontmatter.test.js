@@ -10,7 +10,7 @@ import { findMarkdownWriter } from '../src/markdown.js';
 
 import { fileSystemResolver } from '@markup-carve/carve/node';
 import { readFrontmatter, mergeDeckOptions } from '../src/frontmatter.js';
-import { readRenderers, splitFrontmatter } from '../src/frontmatter-split.js';
+import { readLegacyDashSeparator, readRenderers, splitFrontmatter } from '../src/frontmatter-split.js';
 import { buildPage, readDeckSource, readSource } from '../src/build.js';
 import { renderDeck, deckMinutes } from '../src/slice.js';
 import { buildHandout } from '../src/handout.js';
@@ -19,7 +19,7 @@ import plugin from '../src/plugin.js';
 import { setupDom, teardownDom, fakeDeck } from './helpers/dom.js';
 
 const header = '---\ntitle: Workshop\nlang: de\nreveal:\n  theme: serif\n  darkTheme: black\n  renderers: []\n---\n';
-const body = '\n# First\n\n%% minutes: 5\n\n---\n\n# Second\n';
+const body = '\n# First\n\n%% minutes: 5\n\n***\n\n# Second\n';
 const render = (text) => carve.render(text, { sections: false });
 const includes = { engine: carve, resolver: fileSystemResolver };
 const temporary = (t) => {
@@ -36,6 +36,21 @@ test('frontmatter is removed before slides and agenda are split', () => {
     assert.equal(deckMinutes(source).slides.length, 2);
     assert.equal(deckMinutes(source).total, 5);
     assert.deepEqual(lintSource(source), []);
+});
+
+test('frontmatter enables 0.1 dash boundaries in deck linting', () => {
+    const source = '---\nreveal:\n  legacyDashSeparator: true\n---\n\n= One\n\n---\n\n= Two\n';
+    assert.equal(readFrontmatter(source).options.legacyDashSeparator, true);
+    assert.deepEqual(lintSource(source), []);
+    assert.equal(readLegacyDashSeparator(source), true);
+    assert.equal(readLegacyDashSeparator('---json\n{"reveal":{"legacyDashSeparator":true}}\n---\n\nA'), true);
+});
+
+test('the browser honors the legacy dash setting in source frontmatter', async () => {
+    const source = '---\nreveal:\n  legacyDashSeparator: true\n---\n\none\n\n---\n\ntwo';
+    const { document } = setupDom(`<section data-carve><textarea data-template>${source}</textarea></section>`);
+    await plugin().init(fakeDeck(document, { carve: { carve } }));
+    assert.equal(document.querySelectorAll('.slides > section').length, 2);
 });
 
 test('frontmatter is removed before the handout is split', async () => {

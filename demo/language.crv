@@ -4,12 +4,12 @@
 
 Constructs the first showcase left out, plus the three plugin features that are easiest to miss.
 
----
+***
 %% toc
 
 == On this deck
 
----
+***
 
 == Tabs
 
@@ -42,7 +42,7 @@ The upgrade runs, and half the finders are gone.
 and down switch tabs, left and right stay with the deck.
 :::
 
----
+***
 
 == Code groups
 
@@ -65,7 +65,7 @@ $this->addPlugin('Migrations');
 `--extension codeGroup`. One block per file, switched on screen and unfolded in the PDF.
 :::
 
----
+***
 
 == Details, folded away
 
@@ -80,7 +80,7 @@ $this->addPlugin('Migrations');
 Useful for the question you only sometimes get asked.
 :::
 
----
+***
 
 == A table of commands
 
@@ -88,7 +88,7 @@ Useful for the question you only sometimes get asked.
 | Deprecations | `bin/cake upgrade rector --rules cakephp45 src` | Tests |
 | The jump | `composer update -W` | Tests, PHPStan |
 
----
+***
 
 == Spoilers and swatches
 
@@ -96,7 +96,7 @@ The answer to "how long does the upgrade take" is :spoiler[as long as your test 
 
 Palette: :color[#d33c43] accent, :color[#1f7a4d] success, :color[#6b7280] muted.
 
----
+***
 
 == Diffs and line numbers
 
@@ -119,7 +119,7 @@ $table->updateQuery()
 `{.diff}` colours the changed lines, `{data-line-numbers}` numbers them. Both are plain Carve attribute lines.
 :::
 
----
+***
 
 == Code with callouts
 
@@ -137,7 +137,7 @@ $query->contain(['Authors'])               <2>
 `--extension codeCallouts`. The markers bind to the list under the block.
 :::
 
----
+***
 %% animate
 
 == Auto-animate
@@ -147,7 +147,7 @@ $query->contain(['Authors'])               <2>
 One idea
 :::
 
----
+***
 %% animate
 
 {#animate-grown}
@@ -163,7 +163,7 @@ One idea, moved and grown
 Two slides, both with `%% animate`, and the same `data-id` on the element that should travel. Without that id reveal has nothing to pair, because the text differs.
 :::
 
----
+***
 
 == Containers as real elements
 
@@ -173,7 +173,7 @@ Two slides, both with `%% animate`, and the same `data-id` on the element that s
 This box is a `<figure>` in the output, while the source stays `{.card}` plus a container.
 :::
 
----
+***
 
 == When a slide is broken
 
@@ -182,7 +182,7 @@ This box is a `<figure>` in the output, while the source stays `{.card}` plus a 
 A source error does not shorten the deck silently. It renders a slide carrying the engine's message, so you see it on the projector instead of wondering where slide nine went. `--strict` fails the build instead.
 :::
 
----
+***
 %% class: center
 
 == That is the language

@@ -7,11 +7,14 @@
  */
 
 import { splitFrontmatter } from './frontmatter-split.js';
+import { unwrapSections, moveCodeAttributes, animateListItems, mapElements, flattenDiagramFences, restoreDataFences, markDiffLines, keepInlineCodeMarkup } from './slice-html.js';
+export { unwrapSections, moveCodeAttributes, animateListItems, mapElements, flattenDiagramFences, restoreDataFences, markDiffLines, keepInlineCodeMarkup, CODE_ATTRIBUTES, DIAGRAM_CLASSES, DATA_CLASSES } from './slice-html.js';
 
 export const DEFAULTS = {
     // An imported in-slide rule carries a canonical Carve comment immediately
     // above the separator line. The lookbehind keeps that rule on its slide.
-    separator: '(?<!% in-slide-rule\\n)(?<!% in-slide-rule\\r\\n)\\r?\\n(?:---|\\*\\*\\*)\\r?\\n',
+    separator: '(?<!% in-slide-rule\\n)(?<!% in-slide-rule\\r\\n)\\r?\\n\\*\\*\\*\\r?\\n',
+    legacyDashSeparator: false,
     verticalSeparator: '\\r?\\n--\\r?\\n',
     classDirective: '^%%\\s*class:\\s*(.+)$',
     attrDirective: '^%%\\s*attr:\\s*(.+)$',
@@ -26,6 +29,21 @@ export const DEFAULTS = {
     splitAtHeading: 0,
     moveCodeAttributes: true,
 };
+
+export const LEGACY_SEPARATOR = '(?<!% in-slide-rule\\n)(?<!% in-slide-rule\\r\\n)\\r?\\n(?:---|\\*\\*\\*)\\r?\\n';
+
+export function deckSeparator(options = {}) {
+    return options.separator ?? (options.legacyDashSeparator ? LEGACY_SEPARATOR : DEFAULTS.separator);
+}
+
+export function hasLegacyDashBoundary(source, options = {}) {
+    if (options.legacyDashSeparator || options.separator) {
+        return false;
+    }
+
+    return slideSeparators(source, LEGACY_SEPARATOR)
+        .some(([start, end]) => /\r?\n---\r?\n/.test(source.slice(start, end)));
+}
 
 const METADATA = 'metadata';
 // C2-B-164: three hyphens and one format word, glued or after one space.
@@ -43,7 +61,7 @@ export function slideSeparators(source, separator) {
 
     for (const line of source.split('\n')) {
         const text = line.replace(/\r$/, '');
-        const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text);
+        const match = /^ {0,3}(`{3,})(.*)$/.exec(text);
         if (open === METADATA) {
             fenced.push([offset, offset + text.length]);
             if (/^---[ \t]*$/.test(text)) {
@@ -108,7 +126,7 @@ export function stripInSlideRuleMarkers(source) {
 
     for (let index = 0; index < lines.length; index += 1) {
         const line = lines[index];
-        const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line.replace(/\r$/, ''));
+        const fence = /^ {0,3}(`{3,})(.*)$/.exec(line.replace(/\r$/, ''));
         if (open) {
             output.push(line);
             if (fence && fence[1][0] === open[0] && fence[1].length >= open.length && !fence[2].trim()) {
@@ -132,332 +150,6 @@ export function stripInSlideRuleMarkers(source) {
     }
 
     return output.join('\n');
-}
-
-/**
- * Carve wraps every heading in `<section id="...">`. reveal.js reads a nested
- * `<section>` as a slide, so those wrappers have to go before the rendered HTML
- * is placed inside one. (The engine can leave them off with `sections: false`;
- * this stays for renderers that ignore the option.)
- *
- * A `<section role="doc-endnotes">` needs different treatment again. Keeping it
- * as a section put the footnotes on top of the rest of the slide, because
- * reveal positions every section in the deck absolutely. Dropping it lost the
- * role and the styling hook. So it becomes an `<aside>` carrying the same
- * attributes: same semantics, and reveal has no opinion about it.
- */
-export function unwrapSections(html) {
-    const kept = [];
-
-    // Three kinds of section come out of Carve, and reveal positions all of them
-    // absolutely, which drops them on top of the slide's own content:
-    //
-    //   role      the endnotes; becomes an aside, semantics intact
-    //   class     a static-mode tab or code-group panel; becomes a div
-    //   id only   the wrapper around a heading; goes away entirely
-    const masked = html.replace(
-        /<section([^>]*(?:\brole=|\bclass=)[^>]*)>([\s\S]*?)<\/section>/g,
-        (match, attrs, body) => {
-            const element = /\brole=/.test(attrs) ? 'aside' : 'div';
-            kept.push(`<${element}${attrs}>${unwrapSections(body)}</${element}>`);
-
-            return `\u0000${kept.length - 1}\u0000`;
-        },
-    );
-
-    return masked
-        .replace(/<section[^>]*>|<\/section>/g, '')
-        .replace(/\u0000(\d+)\u0000/g, (_, index) => kept[Number(index)])
-        .trim();
-}
-
-/**
- * Attributes reveal.js expects on the `<code>` element of a highlighted block.
- * Carve puts a fence's attribute line onto the `<pre>`, so they have to move one
- * level down or the highlight plugin never sees them.
- */
-export const CODE_ATTRIBUTES = [
-    'data-line-numbers',
-    'data-ln-start-from',
-    'data-trim',
-    'data-noescape',
-    'data-id',
-];
-
-export function moveCodeAttributes(html, names = CODE_ATTRIBUTES) {
-    return html.replace(/<pre([^>]*)>(\s*)<code([^>]*)>/g, (match, preAttrs, gap, codeAttrs, offset) => {
-        let remaining = preAttrs;
-        let moved = '';
-        const figureAttrs = html.slice(0, offset).match(/<figure([^>]*)>\s*$/)?.[1] ?? '';
-        const sourceAttrs = `${figureAttrs} ${preAttrs}`;
-
-        const attribute = (raw, name) => raw.match(new RegExp(`\\s${name}="([^"]*)"`, 'i'))?.[1];
-        const hasAttribute = (raw, name) => new RegExp(`\\s${name}(?:=|\\s|$)`, 'i').test(raw);
-        const numbered = /(?:^|\s)line-numbers(?:\s|$)/.test(`${attribute(figureAttrs, 'class') ?? ''} ${attribute(preAttrs, 'class') ?? ''}`);
-        const explicit = hasAttribute(sourceAttrs, 'data-line-numbers') || hasAttribute(codeAttrs, 'data-line-numbers');
-        const highlight = attribute(preAttrs, 'data-highlight') ?? attribute(figureAttrs, 'data-highlight');
-        const start = attribute(preAttrs, 'data-line-start') ?? attribute(figureAttrs, 'data-line-start');
-
-        if (!explicit && highlight && /^(?:[1-9]\d*(?:-[1-9]\d*)?)(?:,(?:[1-9]\d*(?:-[1-9]\d*)?))*$/.test(highlight)) {
-            moved += ` data-line-numbers="${highlight}"`;
-        } else if (!explicit && numbered) {
-            moved += ' data-line-numbers=""';
-        }
-        if (!hasAttribute(sourceAttrs, 'data-ln-start-from') && !hasAttribute(codeAttrs, 'data-ln-start-from') && start && /^[1-9]\d*$/.test(start)) {
-            moved += ` data-ln-start-from="${start}"`;
-        }
-        for (const name of ['data-line-numbers', 'data-ln-start-from']) {
-            if (hasAttribute(figureAttrs, name) && !hasAttribute(preAttrs, name) && !hasAttribute(codeAttrs, name)) {
-                moved += figureAttrs.match(new RegExp(`\\s${name}(?:="[^"]*")?`, 'i'))?.[0] ?? '';
-            }
-        }
-
-        for (const name of names) {
-            const pattern = new RegExp(`\\s${name}(="[^"]*")?`, 'i');
-            const found = remaining.match(pattern);
-
-            if (found) {
-                remaining = remaining.replace(pattern, '');
-                moved += found[0];
-            }
-        }
-
-        return moved ? `<pre${remaining}>${gap}<code${moved}${codeAttrs}>` : match;
-    });
-}
-
-/**
- * Carve carries an attribute onto the list, not onto its items, so a bullet list
- * reveals in one go. This gives every item its own step instead.
- *
- * Two ways in, deliberately distinct:
- *
- * - `{.fragments}` (plural) on one list, handled here.
- * - `%% fragments` on a slide, or the `animateLists` option, which passes
- *   `{ all: true }` and animates every list on that slide.
- *
- * `{.fragment}` (singular) is left alone: in reveal that means "the whole list
- * is one step", and hijacking it would take away a control the author has.
- */
-export function animateListItems(html, options = {}) {
-    return html.replace(/<(ul|ol)([^>]*)>([\s\S]*?)<\/\1>/g, (match, tag, attrs, body) => {
-        const marked = /class="[^"]*\bfragments\b/.test(attrs);
-
-        if (!marked && !options.all) {
-            return match;
-        }
-
-        // A list the author already marked as a single fragment keeps that meaning.
-        if (!marked && /class="[^"]*\bfragment\b/.test(attrs)) {
-            return match;
-        }
-
-        const withoutFragment = attrs
-            .replace(/\s*class="([^"]*)"/, (_, classes) => {
-                const rest = classes.split(/\s+/).filter((name) => name && name !== 'fragments');
-
-                return rest.length ? ` class="${rest.join(' ')}"` : '';
-            });
-
-        const items = body.replace(/<li(\s[^>]*)?>/g, (openTag, itemAttrs = '') => {
-            if (/class="/.test(openTag)) {
-                return openTag.replace(/class="([^"]*)"/, 'class="$1 fragment"');
-            }
-
-            return `<li class="fragment"${itemAttrs || ''}>`;
-        });
-
-        return `<${tag}${withoutFragment}>${items}</${tag}>`;
-    });
-}
-
-/**
- * Render a container class as a different element.
- *
- * Carve gives you `<div class="card">` for `{.card}` plus `:::`. Sometimes the
- * slide wants a `<figure>`, an `<aside>` or a `<blockquote>` - semantics a
- * screen reader and a printed handout both care about.
- *
- * The alternative is raw HTML in the source, which only the HTML target
- * understands: plain text, ANSI and the Markdown handout all drop it. Mapping
- * the class instead keeps the source pure Carve, and any other Carve tool still
- * sees a sensible `div`.
- *
- * @param {string} html
- * @param {Record<string, string>} map e.g. { card: 'figure', sidebar: 'aside' }
- */
-export function mapElements(html, map) {
-    const names = Object.keys(map || {});
-
-    if (!names.length) {
-        return html;
-    }
-
-    let result = html;
-
-    for (const name of names) {
-        const element = map[name];
-        const opening = new RegExp(`<div([^>]*\\bclass="[^"]*\\b${name}\\b[^"]*"[^>]*)>`, 'g');
-        const positions = [];
-        let match;
-
-        while ((match = opening.exec(result)) !== null) {
-            positions.push({ start: match.index, length: match[0].length, attrs: match[1] });
-        }
-
-        // Walk backwards so earlier offsets stay valid while rewriting.
-        for (const { start, length, attrs } of positions.reverse()) {
-            const close = matchingCloseTag(result, start + length);
-
-            if (close === -1) {
-                continue;
-            }
-
-            result = result.slice(0, close)
-                + `</${element}>`
-                + result.slice(close + '</div>'.length);
-            result = result.slice(0, start)
-                + `<${element}${attrs}>`
-                + result.slice(start + length);
-        }
-    }
-
-    return result;
-}
-
-/**
- * Index of the `</div>` that closes the `<div>` whose body starts at `from`.
- */
-function matchingCloseTag(html, from) {
-    const tag = /<(\/?)div\b[^>]*>/g;
-    tag.lastIndex = from;
-    let depth = 0;
-    let match;
-
-    while ((match = tag.exec(html)) !== null) {
-        if (match[1] === '/') {
-            if (depth === 0) {
-                return match.index;
-            }
-
-            depth -= 1;
-        } else {
-            depth += 1;
-        }
-    }
-
-    return -1;
-}
-
-/**
- * Diagram fences that a renderer reads as text.
- *
- * In the engine's static mode a `mermaid` fence comes out as
- * `<pre class="mermaid"><code class="language-mermaid">`, with the arrows
- * escaped. Mermaid then reports a syntax error instead of drawing, which is how
- * a printed handout ends up with a picture of an error message. Unwrapping the
- * code element and decoding the entities gives the renderer what it expects.
- */
-export const DIAGRAM_CLASSES = [
-    'mermaid',
-    'graphviz',
-    'd2',
-    'plantuml',
-    'wavedrom',
-    'abc',
-];
-
-export function flattenDiagramFences(html, classes = DIAGRAM_CLASSES) {
-    const pattern = new RegExp(
-        `<pre([^>]*class="(?:${classes.join('|')})"[^>]*)>\\s*<code[^>]*>([\\s\\S]*?)<\\/code>\\s*<\\/pre>`,
-        'g',
-    );
-
-    return html.replace(pattern, (match, attrs, body) => {
-        const decoded = body
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>')
-            .replace(/&quot;/g, '"')
-            .replace(/&#39;/g, "'")
-            .replace(/&amp;/g, '&')
-            .trimEnd();
-
-        return `<pre${attrs}>${decoded}</pre>`;
-    });
-}
-
-/**
- * Data fences whose renderer reads JSON out of a script element.
- *
- * Static mode turns `<div class="chart"><script type="application/json">` into
- * `<pre class="chart"><code>`, so Chart.js and Vega find nothing and the slide
- * shows raw JSON. This puts the shape back.
- */
-export const DATA_CLASSES = ['chart', 'vega-lite'];
-
-export function restoreDataFences(html, classes = DATA_CLASSES) {
-    const pattern = new RegExp(
-        `<pre[^>]*class="(${classes.join('|')})"[^>]*>\\s*<code[^>]*>([\\s\\S]*?)<\\/code>\\s*<\\/pre>`,
-        'g',
-    );
-
-    return html.replace(pattern, (match, name, body) => {
-        const json = body
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>')
-            .replace(/&quot;/g, '"')
-            .replace(/&#39;/g, "'")
-            .replace(/&amp;/g, '&')
-            .trim();
-
-        return `<div class="${name}" role="img" aria-label="${name}">`
-            + `<script type="application/json">${json}</script></div>`;
-    });
-}
-
-/**
- * Mark the lines of a `{.diff}` block so a stylesheet can colour them.
- *
- * Carve passes the class through to the `<pre>`, but the added and removed
- * lines are only text, and CSS cannot select a line by what it starts with.
- */
-export function markDiffLines(html) {
-    return html.replace(
-        /<pre([^>]*class="[^"]*\bdiff\b[^"]*"[^>]*)>\s*<code([^>]*)>([\s\S]*?)<\/code>\s*<\/pre>/g,
-        (match, preAttrs, codeAttrs, body) => {
-            // The marker is an inline-block spanning the full width, so the line
-            // break stays where it was: a block element here would break twice.
-            const lines = body.replace(/\n$/, '').split('\n').map((line) => {
-                const kind = line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : '';
-
-                return kind
-                    ? { html: `<span class="diff-${kind}">${line}</span>`, wrapped: true }
-                    : { html: line, wrapped: false };
-            });
-
-            const body_ = lines.map((line) => line.html).join('\n');
-
-            return `<pre${preAttrs}><code${codeAttrs}>${body_}</code></pre>`;
-        },
-    );
-}
-
-/**
- * reveal's highlight plugin escapes the content of a code block unless the
- * element says otherwise, which turns Carve's callout markers into visible
- * `<b class="callout">` text - measured on the built deck. A block that carries
- * markup from an extension therefore has to opt out of that escaping.
- */
-export function keepInlineCodeMarkup(html) {
-    return html.replace(/<code(?![^>]*data-noescape)([^>]*)>([\s\S]*?)<\/code>/g, (match, attrs, body) => {
-        // Callout badges and diff line markers are both markup this package put
-        // inside the code on purpose; everything else stays escaped.
-        if (!/<b class="callout"|<span class="diff-(add|del)"/.test(body)) {
-            return match;
-        }
-
-        return `<code data-noescape${attrs}>${body}</code>`;
-    });
 }
 
 function directive(pattern) {
@@ -492,7 +184,7 @@ function takeFlag(source, pattern) {
  * comments, so the document still renders correctly without this plugin.
  */
 export function parseSlide(source, options = {}) {
-    const config = { ...DEFAULTS, ...options };
+    const config = { ...DEFAULTS, ...options, separator: deckSeparator(options) };
 
     const withClass = takeDirective(source, config.classDirective);
     const withAttr = takeDirective(withClass.rest, config.attrDirective);
@@ -571,7 +263,7 @@ export function errorSlide(error, source) {
  * Render one slide to a `<section>`; `render` takes Carve source and returns HTML.
  */
 export function renderSlide(source, render, options = {}) {
-    const config = { ...DEFAULTS, ...options };
+    const config = { ...DEFAULTS, ...options, separator: deckSeparator(options) };
     const slide = parseSlide(source, config);
 
     const clean = (text) => {
@@ -701,7 +393,7 @@ export function headingOf(source, options = {}) {
  */
 export function deckMinutes(source, options = {}) {
     source = splitFrontmatter(source).source;
-    const config = { ...DEFAULTS, ...options };
+    const config = { ...DEFAULTS, ...options, separator: deckSeparator(options) };
     const slides = splitSlidesSource(source, config.separator)
         .flatMap((chunk) => chunk.split(new RegExp(config.verticalSeparator, 'm')))
         .filter((chunk) => chunk.trim());
@@ -852,7 +544,7 @@ export function chapterTitles(chunks) {
 
 export function renderDeck(source, render, options = {}) {
     source = splitFrontmatter(source).source;
-    const config = { ...DEFAULTS, ...options };
+    const config = { ...DEFAULTS, ...options, separator: deckSeparator(options) };
     const { body, definitions } = config.footnotes === false
         ? { body: source, definitions: new Map() }
         : extractFootnotes(source);

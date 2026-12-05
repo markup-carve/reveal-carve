@@ -12,12 +12,12 @@ reveal:
 
 {{ slides/010-opening.crv }}
 
----
+***
 %% chapter: Explain
 
 {{ slides/020-explain.crv }}
 
----
+***
 %% chapter: Practice
 
 {{ slides/030-practice.crv }}

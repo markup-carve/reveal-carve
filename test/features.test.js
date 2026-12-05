@@ -225,13 +225,13 @@ test('handout fills a toc slide with the agenda, since nothing else will', () =>
     const source = [
         '# Deck',
         '',
-        '---',
+        '***',
         '',
         '%% toc',
         '',
         '## Agenda',
         '',
-        '---',
+        '***',
         '',
         '%% minutes: 5',
         '',
@@ -256,7 +256,7 @@ test('handout agenda follows %% toc: chapters when the deck does', () => {
         '',
         '## Agenda',
         '',
-        '---',
+        '***',
         '',
         '%% chapter: Intro',
         '',
@@ -264,13 +264,13 @@ test('handout agenda follows %% toc: chapters when the deck does', () => {
         '',
         '## First',
         '',
-        '---',
+        '***',
         '',
         '%% minutes: 5',
         '',
         '## Still intro',
         '',
-        '---',
+        '***',
         '',
         '%% chapter: ORM',
         '',
@@ -335,7 +335,7 @@ test('the deck author can override a default', () => {
 });
 
 test('a footnote definition follows the slide that references it', () => {
-    const slides = renderDeck('A[^1]\n\n---\n\nB\n\n[^1]: The note\n', (text) => text, {});
+    const slides = renderDeck('A[^1]\n\n***\n\nB\n\n[^1]: The note\n', (text) => text, {});
 
     assert.match(slides[0], /\[\^1\]: The note/);
     assert.ok(!slides[1].includes('The note'));
@@ -485,8 +485,8 @@ test('a static-mode chart fence becomes a json holder again', () => {
 });
 
 test('a long agenda is split across slides, each with the heading', () => {
-    const many = Array.from({ length: 20 }, (_, i) => `## Slide ${i + 1}`).join('\n\n---\n\n');
-    const slides = renderDeck(`%% toc\n\n## Agenda\n\n---\n\n${many}\n`, (text) => text, {
+    const many = Array.from({ length: 20 }, (_, i) => `## Slide ${i + 1}`).join('\n\n***\n\n');
+    const slides = renderDeck(`%% toc\n\n## Agenda\n\n***\n\n${many}\n`, (text) => text, {
         tocPerSlide: 8,
     });
 
@@ -497,15 +497,15 @@ test('a long agenda is split across slides, each with the heading', () => {
 });
 
 test('a short agenda stays on one slide and skips the columns', () => {
-    const slides = renderDeck('%% toc\n\n## Agenda\n\n---\n\n## One\n\n---\n\n## Two\n', (t) => t);
+    const slides = renderDeck('%% toc\n\n## Agenda\n\n***\n\n## One\n\n***\n\n## Two\n', (t) => t);
 
     assert.equal(slides.filter((slide) => slide.includes('Agenda')).length, 1);
     assert.ok(!slides[0].includes('columns-2'));
 });
 
 test('the agenda asks for two columns as a class, not an attribute', () => {
-    const many = Array.from({ length: 10 }, (_, i) => `## S${i}`).join('\n\n---\n\n');
-    const slides = renderDeck(`%% toc\n\n## Agenda\n\n---\n\n${many}\n`, (text) => text);
+    const many = Array.from({ length: 10 }, (_, i) => `## S${i}`).join('\n\n***\n\n');
+    const slides = renderDeck(`%% toc\n\n## Agenda\n\n***\n\n${many}\n`, (text) => text);
 
     assert.match(slides[0], /\{\.toc-list \.columns-2\}/);
 });
@@ -513,7 +513,7 @@ test('the agenda asks for two columns as a class, not an attribute', () => {
 
 test('a numbered heading does not open a list inside the agenda bullet', () => {
     const slides = renderDeck(
-        '%% toc\n\n## Agenda\n\n---\n\n## 1. Code\n\n---\n\n## 2. Layout\n',
+        '%% toc\n\n## Agenda\n\n***\n\n## 1. Code\n\n***\n\n## 2. Layout\n',
         (text) => text,
     );
 
@@ -522,7 +522,7 @@ test('a numbered heading does not open a list inside the agenda bullet', () => {
 });
 
 test('a heading starting with a dash is escaped too', () => {
-    const slides = renderDeck('%% toc\n\n## Agenda\n\n---\n\n## - odd title\n', (text) => text);
+    const slides = renderDeck('%% toc\n\n## Agenda\n\n***\n\n## - odd title\n', (text) => text);
 
     assert.ok(slides[0].includes('- \\- odd title'));
 });
