@@ -18,7 +18,7 @@
  * `@markup-carve/carve`) unless one is passed in through the plugin options.
  */
 
-import { readRenderers, splitFrontmatter } from './frontmatter-split.js';
+import { readLegacyDashSeparator, readRenderers, splitFrontmatter } from './frontmatter-split.js';
 import { managedRenderers } from './renderer-runtime.js';
 import { renderDeck, DEFAULTS, deckSeparator } from './slice.js';
 import { carveRenderer, extensionSpec, missingRenderers, resolveExtensions } from './extensions.js';
@@ -281,15 +281,18 @@ async function convert(deck) {
     const renderers = new Set();
 
     for (const section of sections) {
-        // The full parser stays in the build step: a page that exists already
-        // has its title, language and theme, so the renderer list is the only
-        // setting left to read - and reading it needs no YAML library.
+        // The full parser stays in the build step. The browser reads the
+        // renderer list and legacy boundary setting without a YAML library.
         const text = await sourceOf(section);
         const entry = splitFrontmatter(text);
         const selected = config.renderers ?? readRenderers(text);
         for (const name of selected) {renderers.add(name);}
         const render = rendererFrom({ ...config, renderers: selected });
-        const html = renderDeck(entry.source, render, readOptions(section, config)).join('\n');
+        const deckConfig = {
+            ...config,
+            legacyDashSeparator: config.legacyDashSeparator ?? readLegacyDashSeparator(text),
+        };
+        const html = renderDeck(entry.source, render, readOptions(section, deckConfig)).join('\n');
         const replacement = document.createElement('div');
         replacement.innerHTML = html;
 

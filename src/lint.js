@@ -46,7 +46,13 @@ function slideLines(source, separator) {
  * @returns {Set<number>}
  */
 export function separatorLines(source, options = {}) {
-    const separator = new RegExp(`^(?:${deckSeparator(options)})$`);
+    let config = options;
+    try {
+        config = { ...readFrontmatter(source).options, ...options };
+    } catch {
+        // The caller reports malformed frontmatter separately.
+    }
+    const separator = new RegExp(`^(?:${deckSeparator(config)})$`);
     const { block, source: body } = splitFrontmatter(source);
     const skip = block === null ? 0 : source.slice(0, source.length - body.length).split('\n').length - 1;
     const found = new Set();
@@ -79,7 +85,9 @@ export function maskSeparators(source, lines) {
  */
 export function lintSource(source, options = {}) {
     try {
-        source = readFrontmatter(source).source;
+        const deck = readFrontmatter(source);
+        source = deck.source;
+        options = { ...deck.options, ...options };
     } catch (error) {
         return [{ level: 'error', line: 1, code: 'frontmatter', message: error.message }];
     }

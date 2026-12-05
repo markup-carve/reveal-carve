@@ -54,6 +54,13 @@ test('check accepts the canonical *** slide separator', () => {
     assert.equal(result.status, 0, result.stdout);
 });
 
+test('check reads the 0.1 separator setting from deck frontmatter', () => {
+    const source = '---\nreveal:\n  legacyDashSeparator: true\n---\n\n= One\n\n---\n\n= Two\n';
+    const { result } = check(source);
+    assert.equal(result.status, 0, result.stdout);
+    assert.doesNotMatch(result.stdout, /legacy-dash-separator/);
+});
+
 test('build warns once for 0.1 dash boundaries without the legacy setting', () => {
     const dir = mkdtempSync(join(tmpdir(), 'reveal-carve-dash-test-'));
     temporaries.push(dir);

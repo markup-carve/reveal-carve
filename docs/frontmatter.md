@@ -87,7 +87,7 @@ reveal:
 
 {{ slides/010-opening.crv }}
 
----
+***
 
 {{ slides/020-explain.crv }}
 ```
@@ -109,6 +109,9 @@ Missing libraries fail initialization with a visible renderer error. Explicit
 `carve.renderers` in the plugin configuration overrides source declarations,
 including `[]` to disable them. Custom `carve.render` callbacks still own how
 the source is rendered.
+
+`reveal.legacyDashSeparator: true` also works in a browser source. The host’s
+`carve.legacyDashSeparator` setting overrides it.
 
 `buildPage` merges entry settings with its explicit options and prepares managed
 renderer assets. Its supplied `render` callback remains responsible for Carve

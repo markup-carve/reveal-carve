@@ -2,10 +2,9 @@
  * Finding a frontmatter block, without parsing it.
  *
  * The parser lives in `frontmatter.js` and pulls in a YAML library, which has no
- * business in a browser bundle: at runtime the only setting that can still apply
- * is the renderer list, and the page is already built. This module holds the
- * string work both paths share, so the plugin can read that one setting without
- * the parser.
+ * business in a browser bundle: the page already has its title and theme. The
+ * runtime still reads renderer names and the legacy slide boundary switch.
+ * This module holds the string work both paths share.
  */
 
 /** A line that opens a mapping: `key:` or `key: value`. */
@@ -14,8 +13,8 @@ const MAPPING_LINE = /^[A-Za-z_][\w-]*[ \t]*:(?:[ \t]|$)/;
 /**
  * Whether a block reads as metadata rather than as the first slide.
  *
- * `---` on its own line is also how a deck starts a slide, and a deck whose
- * first line is a separator was valid long before frontmatter existed. Such a
+ * A leading `---` can still be literal source, and old decks used it as a
+ * separator. Such a
  * block is handed back as content: YAML would read `# Title` as a comment and
  * fail the build over a heading.
  */
@@ -72,9 +71,8 @@ export function splitFrontmatter(source) {
 /**
  * The renderer list, read without a YAML parser.
  *
- * This is everything the runtime path can still act on - a page that already
- * exists has its title, language and theme - so the browser bundle needs no
- * more than this. Anything malformed is ignored here and reported by the build
+ * A page already has its title, language and theme. Anything malformed is
+ * ignored here and reported by the build
  * step, which does parse the block properly.
  *
  * @param {string} source
@@ -145,4 +143,37 @@ export function readRenderers(source) {
     }
 
     return [...new Set(names)];
+}
+
+/** Read the one frontmatter boundary setting used by the browser plugin. */
+export function readLegacyDashSeparator(source) {
+    const { block, format } = splitFrontmatter(source);
+    if (!block) {
+        return false;
+    }
+    if (format === 'json') {
+        try {
+            return JSON.parse(block)?.reveal?.legacyDashSeparator === true;
+        } catch {
+            return false;
+        }
+    }
+    if (format !== 'yaml') {
+        return false;
+    }
+    const reveal = /^reveal[ \t]*:[ \t]*$/m.exec(block);
+    if (!reveal) {
+        return false;
+    }
+    const lines = block.slice(reveal.index + reveal[0].length).split('\n');
+    for (const line of lines) {
+        if (line.trim() && !/^\s/.test(line)) {
+            break;
+        }
+        if (/^\s+legacyDashSeparator[ \t]*:[ \t]*true[ \t]*$/.test(line)) {
+            return true;
+        }
+    }
+
+    return false;
 }

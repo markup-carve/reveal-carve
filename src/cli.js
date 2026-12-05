@@ -108,6 +108,13 @@ options.dependencies = new Set();
 
 const explicitOptions = { ...options, extensions: [...options.extensions] };
 let extensions = [];
+function optionsForFile(file) {
+    try {
+        return mergeDeckOptions(readFrontmatter(readFileSync(file, 'utf8')).options, options);
+    } catch {
+        return options;
+    }
+}
 function refreshSettings() {
     const metadata = ['build', 'watch', 'pdf', 'agenda', 'handout'].includes(verb)
         && source && !source.endsWith('.html') && statSync(source).isFile()
@@ -154,7 +161,7 @@ try {
             let failed = false;
 
             for (const file of files) {
-                const findings = lintSource(readSource(file, options), options);
+                const findings = lintSource(readSource(file, options), optionsForFile(file));
                 console.log(formatFindings(file, findings));
                 failed = failed || findings.some((finding) => finding.level === 'error');
             }
@@ -284,7 +291,7 @@ try {
                     }
                 }
 
-                const findings = lintSource(readSource(file, options), options);
+                const findings = lintSource(readSource(file, options), optionsForFile(file));
                 console.log(formatFindings(file, findings));
                 failed = failed || findings.some((finding) => finding.level === 'error');
             }
