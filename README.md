@@ -1,5 +1,9 @@
 # reveal-carve
 
+[![CI](https://img.shields.io/github/actions/workflow/status/markup-carve/reveal-carve/ci.yml?branch=main&label=CI)](https://github.com/markup-carve/reveal-carve/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@markup-carve/reveal-carve)](https://www.npmjs.com/package/@markup-carve/reveal-carve)
+[![License](https://img.shields.io/github/license/markup-carve/reveal-carve)](LICENSE)
+
 reveal-carve lets presenters write reveal.js slide decks in Carve. It provides a browser plugin and a Node build command; see the [reveal-carve site](https://markup-carve.github.io/reveal-carve/).
 
 ## Install
