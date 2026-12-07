@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixes
 
 - `--static` keeps Mermaid and the other diagram renderers drawing on the page. Carve 0.2 writes a diagram as a plain code block in static mode unless the host gives it a build function, so reveal-carve now gives one that writes the source for the page script. Naming a renderer with both `--with` and `--extension` no longer fails every slide with a duplicate-name error (#84).
+- Task lists in the theme: a plain item in a list with tasks keeps its bullet or number, task items in an ordered list keep their number, the box is drawn at the text size instead of the browser's control size, a loose item's text sits beside its box, and nested lists no longer squeeze into one row.
 - Mermaid diagrams sit on a white ground in the theme, so their dark ink stays readable on a dark slide; the managed renderer already did this inline.
 
 ## [0.2.0] - 2026-12-04
