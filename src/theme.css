@@ -713,6 +713,13 @@
     height: auto;
 }
 
+/* Mermaid draws dark ink for a light page; the white ground keeps it readable
+   on a dark slide too, as the managed renderer does. */
+.reveal .mermaid svg {
+    background-color: #fff;
+    border-radius: 6px;
+}
+
 /* Math, which KaTeX sets at its own scale. */
 .reveal .math.display {
     margin: 0.6em 0;
