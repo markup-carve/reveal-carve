@@ -153,20 +153,28 @@
     padding: 0.35em 0.6em;
 }
 
-/* Task lists. Carve emits a checkbox inside the list item, and a reveal theme
-   still draws its own bullet in front of it, so the row reads as two markers. */
-.reveal ul:has(> li > input[type="checkbox"]),
-.reveal ol:has(> li > input[type="checkbox"]) {
+/* Task lists. A list may mix task and plain items, so these rules key on the
+   item, and a plain item keeps its bullet or number. The box floats: a loose
+   item's paragraph sits beside it, and wrapped lines indent past it. In a
+   bullet list it takes the bullet's place; in an ordered list it follows the
+   number. */
+.reveal ul > li:has(> input[type="checkbox"]:first-child) {
     list-style: none;
-    margin-left: 0;
-    padding-left: 0;
 }
 
-.reveal li:has(> input[type="checkbox"]) {
-    list-style: none;
-    display: flex;
-    align-items: baseline;
-    gap: 0.55em;
+.reveal ol > li:has(> input[type="checkbox"]:first-child) {
+    padding-left: 1.55em;
+}
+
+/* An item with nothing but a comment still holds its box's height. */
+.reveal li:has(> input[type="checkbox"]:first-child)::after {
+    content: "";
+    display: block;
+    clear: left;
+}
+
+.reveal li:has(> input[type="checkbox"]:first-child) > p:first-of-type {
+    margin-top: 0;
 }
 
 /* The box is drawn here rather than left to the browser: an open task should
@@ -176,14 +184,16 @@
     appearance: none;
     -webkit-appearance: none;
     position: relative;
+    float: left;
+    /* A control does not inherit the text size on its own; 1em is the text's. */
+    font-size: inherit;
     width: 1em;
     height: 1em;
-    margin: 0;
-    flex: none;
+    margin: 0 0.55em 0 -1.55em;
     border: 2px solid var(--carve-task-open, #d33c43);
     border-radius: 3px;
     background: rgba(211, 60, 67, 0.12);
-    transform: translateY(0.08em);
+    transform: translateY(0.18em);
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
 }
@@ -207,6 +217,10 @@
 
 .reveal li:has(> input[type="checkbox"]:checked) {
     color: var(--carve-muted);
+}
+
+.reveal li:has(> input[type="checkbox"]:checked) > :is(ul, ol) {
+    color: var(--r-main-color);
 }
 
 /* The light/dark switch, when a deck is built with a dark theme as well. It
