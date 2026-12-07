@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixes
+
+- `--static` keeps Mermaid and the other diagram renderers drawing on the page. Carve 0.2 writes a diagram as a plain code block in static mode unless the host gives it a build function, so reveal-carve now gives one that writes the source for the page script. Naming a renderer with both `--with` and `--extension` no longer fails every slide with a duplicate-name error (#84).
+
 ## [0.2.0] - 2026-12-04
 
 Decks are written in Carve 0.2, and `reveal-carve upgrade` rewrites Carve 0.1 decks.

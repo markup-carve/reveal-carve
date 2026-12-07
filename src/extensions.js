@@ -94,7 +94,53 @@ export function extensionSpec(spec, without = []) {
         .filter((name) => !chosen.has(name) && !off.has(name))
         .map((name) => ({ name, optional: true }));
 
-    return [...defaults, ...asked.filter((entry) => !off.has(nameOf(entry)))];
+    // `--with mermaid` and `--extension mermaid` name the same extension, which
+    // the engine refuses twice. Only a bare repeated name is dropped: entries with
+    // options may be distinct instances, such as two `fencedRender` languages.
+    const seen = new Set();
+    const unique = asked.filter((entry) => {
+        const name = nameOf(entry);
+        if (off.has(name) || (typeof entry === 'string' && seen.has(name))) {
+            return false;
+        }
+
+        // A function's own name says nothing about the extension it supplies.
+        if (typeof entry !== 'function') {
+            seen.add(name);
+        }
+
+        return true;
+    });
+
+    return [...defaults, ...unique];
+}
+
+/** Diagram presets that a page script draws from the source text. */
+const DIAGRAMS = new Set(['mermaid', 'd2', 'graphviz', 'plantuml', 'wavedrom', 'abc', 'chart', 'vegaLite']);
+
+const JSON_DIAGRAMS = new Set(['chart', 'vegaLite']);
+
+const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * In `static` mode a diagram renders through its build function and falls back
+ * to a plain code block without one (C2-X-061), which no page script draws. The
+ * deck draws diagrams on the page in both modes, so this build function writes
+ * the source text into the element the engine wraps it in, as interactive mode
+ * does. The engine calls it only in static mode (C2-X-052); a build function
+ * the deck passes itself wins.
+ */
+function withPageBuild(name, options) {
+    if (!DIAGRAMS.has(name) || options.build !== undefined) {
+        return options;
+    }
+
+    // chart and vegaLite read their spec from a JSON script element, escaped as interactive mode escapes it.
+    const build = JSON_DIAGRAMS.has(name)
+        ? (source) => `<script type="application/json">${source.replace(/<\//g, '<\\/').replace(/<!--/g, '<\\u0021--')}</script>`
+        : escapeHtml;
+
+    return { ...options, build };
 }
 
 /**
@@ -164,7 +210,7 @@ export function resolveExtensions(spec, engine) {
             );
         }
 
-        return asBundle(factory(options));
+        return asBundle(factory(withPageBuild(name, options)));
     }).filter(Boolean);
 }
 

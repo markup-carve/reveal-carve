@@ -83,7 +83,7 @@ them.
 | `--include-root DIR` | directory includes may not escape |
 | `--no-includes` | leave `{{ path }}` as literal text |
 | `--slides-only` | write the sections without a page around them |
-| `--static` | Carve's static mode: tabs and code groups unfolded |
+| `--static` | Carve's static mode: tabs and code groups unfolded; diagrams are still drawn on the page |
 | `--strict` | fail the build instead of rendering an error slide |
 | `--version MARKER` | stamp asset URLs, so a publish is not cached |
 | `--budget N` | `agenda` fails over N planned minutes |
