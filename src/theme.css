@@ -166,6 +166,13 @@
     padding-left: 1.55em;
 }
 
+/* An item with nothing but a comment still holds its box's height. */
+.reveal li:has(> input[type="checkbox"]:first-child)::after {
+    content: "";
+    display: block;
+    clear: left;
+}
+
 .reveal li:has(> input[type="checkbox"]:first-child) > p:first-of-type {
     margin-top: 0;
 }
