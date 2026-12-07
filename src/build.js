@@ -17,8 +17,8 @@ import { renderDeck } from './slice.js';
 
 // reveal themes make a list inline-block so a short one centers; a list right
 // after another then shared its line. The second one is block-level instead,
-// still shrink-wrapped and centered.
-const ADJACENT_LISTS = '.reveal :is(ul, ol, dl) + :is(ul, ol, dl) { display: table; margin-left: auto; margin-right: auto; }';
+// still shrink-wrapped and centered. Lists nested in an item are block-level already.
+const ADJACENT_LISTS = '.reveal :is(ul, ol, dl) + :is(ul, ol, dl):not(li > *) { display: table; margin-left: auto; margin-right: auto; }';
 
 /**
  * Read a deck source: either one `.crv` file, or a directory holding one file
