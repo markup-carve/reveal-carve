@@ -15,6 +15,11 @@ import { readFrontmatter, mergeDeckOptions, FrontmatterError } from './frontmatt
 import { rendererAssets } from './renderers.js';
 import { renderDeck } from './slice.js';
 
+// reveal themes make a list inline-block so a short one centers; a list right
+// after another then shared its line. The second one is block-level instead,
+// still shrink-wrapped and centered. Lists nested in an item are block-level already.
+const ADJACENT_LISTS = '.reveal :is(ul, ol, dl) + :is(ul, ol, dl):not(li > *) { display: table; margin-left: auto; margin-right: auto; }';
+
 /**
  * Read a deck source: either one `.crv` file, or a directory holding one file
  * per chapter. Chapters are ordered by file name and joined with the slide
@@ -232,7 +237,8 @@ function page(slides, options) {
 <link rel="stylesheet" href="${stamp(`${revealBase}/reveal.css`)}">
 <link rel="stylesheet" data-carve-theme="light" href="${stamp(`${revealBase}/theme/${theme}.css`)}"${darkTheme && defaultDark ? ' disabled' : ''}>
 <link rel="stylesheet" href="${stamp(`${revealBase}/plugin/highlight/monokai.css`)}">
-<style>.reveal .hljs-operator { color: #fd971f; font-weight: 700; }</style>
+<style>.reveal .hljs-operator { color: #fd971f; font-weight: 700; }
+${ADJACENT_LISTS}</style>
 ${extraStyles}
 ${darkStyles}
 ${rendererStyles}

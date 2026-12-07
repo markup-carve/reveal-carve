@@ -96,6 +96,12 @@ them.
 | `--no-vertical-separator` | `import`: the Markdown deck has no vertical slides |
 | `--notes-separator RE` | `import`: start of the speaker notes, default `^\s*notes?:` |
 
+A list that directly follows another list starts its own line. A built page
+centers it, as reveal centers lists; `theme.css` puts it at the list margin on
+its left-aligned slides. A `--css` stylesheet that left-aligns slides without
+the theme does the same with
+`.reveal :is(ul, ol, dl) + :is(ul, ol, dl):not(li > *) { margin-left: 1em; margin-right: 0; }`.
+
 ## What is on without asking, and what is not
 
 Core Carve syntax always works - no flag, no extension:

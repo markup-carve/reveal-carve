@@ -35,6 +35,20 @@
     text-align: center;
 }
 
+/* A list right after another starts its own line; reveal themes make lists
+   inline-block, so two in a row shared one. Left-aligned slides keep it at the
+   list margin, centered ones center it. */
+.reveal :is(ul, ol, dl) + :is(ul, ol, dl):not(li > *) {
+    display: table;
+    margin-left: 1em;
+    margin-right: 0;
+}
+
+.reveal section.center :is(ul, ol, dl) + :is(ul, ol, dl):not(li > *) {
+    margin-left: auto;
+    margin-right: auto;
+}
+
 /* Two-column comparison: {.two-col} with {.before} / {.after} inside. */
 .reveal .two-col {
     display: grid;
