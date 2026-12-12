@@ -5,12 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
+This patch keeps decks working with the published Carve 0.2.1 engine and fixes slide and theme behavior.
+
 ### Fixes
 
+- Includes and the training scaffold work with the Carve 0.2.1 parser result, while remaining compatible with Carve 0.2.0.
+- Slide boundaries follow Carve 0.2 syntax and backtick fences, including typed metadata closers (#81).
 - `--static` keeps Mermaid and the other diagram renderers drawing on the page. Carve 0.2 writes a diagram as a plain code block in static mode unless the host gives it a build function, so reveal-carve now gives one that writes the source for the page script. Naming a renderer with both `--with` and `--extension` no longer fails every slide with a duplicate-name error (#84).
 - Task lists in the theme: a plain item in a list with tasks keeps its bullet or number, task items in an ordered list keep their number, the box is drawn at the text size instead of the browser's control size, a loose item's text sits beside its box, and nested lists no longer squeeze into one row.
 - Two lists in a row on one slide stack instead of sitting side by side. reveal.js themes make lists inline-block so a short list centers; a list that follows another is now block-level, centered on a default slide and at the list margin on a left-aligned theme slide (#87).
 - Mermaid diagrams sit on a white ground in the theme, so their dark ink stays readable on a dark slide; the managed renderer already did this inline.
+
+**Full Changelog**: https://github.com/markup-carve/reveal-carve/compare/0.2.0...0.2.1
 
 ## [0.2.0] - 2026-12-04
 

@@ -60,18 +60,19 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
             includes: { resolver: recording, ...(file ? { file } : {}), ...(maxDepth ? { depth: maxDepth } : {}) },
             positions: true,
         });
+        const document = parsed.tree ?? parsed.document;
         const failed = parsed.diagnostics.filter((d) => /^include-/.test(d.code) && d.severity === 'error');
         const missing = parsed.diagnostics.filter((d) => /^include-(not-found|outside-root|unreadable|non-text)$/.test(d.code));
 
         if (missing.length || failed.length) {
-            const nameOf = (d) => nodeAt(parsed.document, d.path)?.path ?? d.message;
+            const nameOf = (d) => nodeAt(document, d.path)?.path ?? d.message;
             const names = [...new Set([...missing, ...failed].map(nameOf))];
 
             throw new IncludeError(`include could not be resolved: ${names.join(', ')}`);
         }
 
         warnings.push(...parsed.diagnostics.filter((d) => /^include-/.test(d.code)));
-        const top = parsed.document.children.filter((node) => node.type === 'include' && node.children && node.pos);
+        const top = document.children.filter((node) => node.type === 'include' && node.children && node.pos);
         let out = '';
         let at = 0;
 
@@ -86,7 +87,7 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
             if (whole && answered.has(node.file) && depth < limit) {
                 replacement = expand(answered.get(node.file), node.file, depth + 1).replace(/\n+$/, '');
             } else {
-                replacement = engine.write({ ...parsed.document, children: node.children }).replace(/\n+$/, '');
+                replacement = engine.write({ ...document, children: node.children }).replace(/\n+$/, '');
             }
 
             out += text.slice(at, start) + replacement;
@@ -96,7 +97,7 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
         out += text.slice(at);
 
         // An included file's own frontmatter configures nothing: only the entry source owns deck settings.
-        const head = parsed.document.children[0];
+        const head = document.children[0];
 
         if (depth > 0 && head?.type === 'frontmatter' && head.pos) {
             const cut = engine.stringOffsetOfByte(text, head.pos.endOffset);
