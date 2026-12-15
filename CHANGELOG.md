@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-15
+
+This patch updates the engine and syntax highlighting used in reveal-carve decks.
+
+### Improvements
+
+- The offline browser bundle is built on Carve 0.2.2, and code highlighting uses carve-grammars 0.2.5 (#92).
+- Security reports now follow the organization’s shared policy (#91).
+
+**Full Changelog**: https://github.com/markup-carve/reveal-carve/compare/0.2.1...0.2.2
+
 ## [0.2.1] - 2026-12-12
 
 This patch keeps decks working with the published Carve 0.2.1 engine and fixes slide and theme behavior.
