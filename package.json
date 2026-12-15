@@ -1,6 +1,6 @@
 {
     "name": "@markup-carve/reveal-carve",
-    "version": "0.2.1",
+    "version": "0.2.2",
     "description": "Write reveal.js presentations in Carve markup - a runtime plugin and a static build step.",
     "keywords": [
         "reveal.js",
@@ -100,7 +100,7 @@
         "node": ">=20"
     },
     "devDependencies": {
-        "@markup-carve/carve": "0.2.1",
+        "@markup-carve/carve": "0.2.2",
         "esbuild": "^0.28.2",
         "eslint": "^9.39.5",
         "linkedom": "^0.18.13",
@@ -109,7 +109,7 @@
     },
     "module": "./dist/reveal-carve.mjs",
     "dependencies": {
-        "@markup-carve/carve-grammars": "^0.2.1",
+        "@markup-carve/carve-grammars": "^0.2.5",
         "yaml": "^2.9.1"
     },
     "types": "./types/plugin.d.ts"
