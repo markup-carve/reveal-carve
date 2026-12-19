@@ -15,6 +15,11 @@ const shared = {
     // matter how many plugins use it.
     external: ['@markup-carve/carve'],
     banner: { js: '/*! @markup-carve/reveal-carve - MIT */' },
+    // Bundled ESM code (the carve-grammars highlight.js files) carries a UMD
+    // tail that assigns the host's module.exports. In the CJS artifact that
+    // free `module` is the package's own, so the grammars replaced the plugin
+    // exports. Real CommonJS dependencies keep their wrapper bindings.
+    define: { module: 'undefined', exports: 'undefined' },
 };
 
 await build({
