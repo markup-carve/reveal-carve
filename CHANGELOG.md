@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 This patch moves decks to Carve 0.2.3 and lets `check` turn Carve lint rules on or off.
 
+### Fixes
+
+- `require('@markup-carve/reveal-carve')` returns the plugin. The bundled grammar code had replaced the CommonJS exports, so only `csv` and `tsv` came back (#98).
+
 ### Improvements
 
 - The bundled highlight.js grammar is carve-grammars 0.2.9: fence and div attribute blocks are colored as attributes, and `<!--` and `>--<` color correctly (#96).
