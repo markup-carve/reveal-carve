@@ -11,6 +11,7 @@ This patch moves decks to Carve 0.2.3 and lets `check` turn Carve lint rules on 
 
 ### Improvements
 
+- The bundled highlight.js grammar is carve-grammars 0.2.9: fence and div attribute blocks are colored as attributes, and `<!--` and `>--<` color correctly (#96).
 - `reveal-carve check --rules JSON` hands the rule settings to `carve lint --rules`. Carve 0.2.3 turns eight style rules off by default, such as `heading-marker-mixed`; `--rules '{"heading-marker-mixed":"on"}'` brings one back (#94).
 - The offline browser bundle is built on Carve 0.2.3, and `check` runs its lint and formatter. With the style rules off by default, `check` reports fewer style findings (#93).
 
