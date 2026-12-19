@@ -42,6 +42,25 @@ jobs:
       - run: npm install
       - run: npm test
 
+  # Packs the tarball, installs it into an empty project with a fresh npm
+  # cache and checks that require() and import both expose the plugin API.
+  packed-entries:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm install
+      - run: npm run build
+      - run: node --test test/packed-entries.test.js
+        env:
+          REVEAL_CARVE_PACKED: '1'
+
   coverage:
     runs-on: ubuntu-latest
     timeout-minutes: 20
