@@ -12,16 +12,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const enabled = process.env.REVEAL_CARVE_PACKED === '1';
-const skip = !enabled
-    ? 'set REVEAL_CARVE_PACKED=1 to pack and install the package'
-    : !existsSync(join(root, 'dist', 'reveal-carve.cjs')) && 'dist is not built';
+const skip = !enabled && 'set REVEAL_CARVE_PACKED=1 to pack and install the package';
 
 function declaredExports() {
     const source = readFileSync(join(root, 'types', 'plugin.d.ts'), 'utf8');
@@ -57,8 +55,13 @@ const shape = (m) => {
 };
 `;
 
-test('require() and import of the packed package expose the declared plugin API', { skip, timeout: 600_000 }, () => {
+test('require() and import of the packed package expose the declared plugin API', { skip, timeout: 600_000 }, (t) => {
+    for (const artifact of ['reveal-carve.cjs', 'reveal-carve.mjs']) {
+        assert.ok(existsSync(join(root, 'dist', artifact)), `dist/${artifact} is missing; run npm run build`);
+    }
+
     const work = mkdtempSync(join(tmpdir(), 'reveal-carve-packed-'));
+    t.after(() => rmSync(work, { recursive: true, force: true }));
     const cache = join(work, 'npm-cache');
     const consumer = join(work, 'consumer');
     const npm = (args, cwd) => execFileSync('npm', [...args, '--cache', cache], { cwd, encoding: 'utf8' });
