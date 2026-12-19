@@ -68,6 +68,16 @@ the `%% minutes:` in the deck and fails when the total runs past the budget.
 `carve fmt -w` keeps `***` boundaries. `check` also runs `carve fmt --check`
 and checks the deck rules.
 
+`--rules` turns Carve lint rules on or off for `check`, with the same JSON
+`carve lint --rules` takes. Since Carve 0.2.3 the style rules, such as
+`heading-marker-mixed` and `table-column-arity`, are off unless you turn them on:
+
+```bash
+npx reveal-carve check slides --rules '{"heading-marker-mixed":"on","empty-link-destination":"off"}'
+```
+
+An unknown rule id fails the check with Carve's own message.
+
 ## Build and print
 
 ```bash

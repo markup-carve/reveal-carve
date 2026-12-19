@@ -236,7 +236,8 @@ try {
 
                 if (carveCli) {
                     const includeRoot = options.includeRoot ? resolve(options.includeRoot) : dirname(resolve(file));
-                    const linted = spawnSync(process.execPath, [carveCli, 'lint', '--json', '--include-root', includeRoot, file], { encoding: 'utf8' });
+                    const rules = options.lintRules ? ['--rules', JSON.stringify(options.lintRules)] : [];
+                    const linted = spawnSync(process.execPath, [carveCli, 'lint', '--json', ...rules, '--include-root', includeRoot, file], { encoding: 'utf8' });
                     let warnings = null;
 
                     try {

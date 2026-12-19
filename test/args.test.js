@@ -118,3 +118,10 @@ test('Carve\'s own CLI is found where it is installed', () => {
     assert.match(found, /@markup-carve[/\\]carve[/\\].*cli\.js$/);
     assert.ok(existsSync(found), `${found} does not exist`);
 });
+
+test('--rules takes a JSON object and refuses anything else', () => {
+    assert.deepEqual(parseArgs(['check', 'deck.crv', '--rules', '{"plus-attach":"on"}']).options.lintRules, { 'plus-attach': 'on' });
+    assert.throws(() => parseArgs(['check', '--rules', '["plus-attach"]']), /JSON object/);
+    assert.throws(() => parseArgs(['check', '--rules', 'plus-attach']), /JSON object/);
+    assert.throws(() => parseArgs(['check', '--rules']), /JSON object/);
+});
