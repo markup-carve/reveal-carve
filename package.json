@@ -109,7 +109,7 @@
     },
     "module": "./dist/reveal-carve.mjs",
     "dependencies": {
-        "@markup-carve/carve-grammars": "^0.2.5",
+        "@markup-carve/carve-grammars": "^0.2.9",
         "yaml": "^2.9.1"
     },
     "types": "./types/plugin.d.ts"
