@@ -80,3 +80,23 @@ test('check still reports a slide that carve fmt would change, under the deck pa
     assert.ok(result.stdout.includes(`${file}:`), result.stdout);
     assert.doesNotMatch(result.stdout, /reveal-carve-check-[^t]/);
 });
+
+test('check passes --rules to carve lint: a style rule turns on, a default rule turns off', () => {
+    const mixed = check('= One\n\ntext\n\n***\n\n= Two\n\n# Three\n', ['--rules', '{"heading-marker-mixed":"on"}']);
+    assert.match(mixed.result.stdout, /heading-marker-mixed/);
+
+    const plain = check('= One\n\ntext\n\n***\n\n= Two\n\n# Three\n');
+    assert.doesNotMatch(plain.result.stdout, /heading-marker-mixed/);
+
+    const emptyLink = '= One\n\nSee [the docs]().\n';
+    assert.match(check(emptyLink).result.stdout, /empty-link-destination/);
+    const off = check(emptyLink, ['--rules', '{"empty-link-destination":"off"}']);
+    assert.equal(off.result.status, 0, off.result.stdout);
+});
+
+test('check fails on a rule id Carve does not know', () => {
+    const { result } = check('= One\n', ['--rules', '{"no-such-rule":"on"}']);
+
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stdout + result.stderr, /no-such-rule/);
+});

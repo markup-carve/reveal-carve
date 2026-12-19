@@ -137,6 +137,9 @@ export function parseArgs(argv) {
             case '--write':
                 options.write = true;
                 break;
+            case '--rules':
+                options.lintRules = parseRulesArgument(argv[++index]);
+                break;
             case '--help':
             case '-h':
                 options.help = true;
@@ -154,6 +157,23 @@ export function parseArgs(argv) {
     }
 
     return { positional, options };
+}
+
+// Handed to `carve lint --rules` as is; Carve checks the rule ids and states.
+function parseRulesArgument(value) {
+    let rules;
+
+    try {
+        rules = JSON.parse(value ?? '');
+    } catch {
+        rules = null;
+    }
+
+    if (!rules || typeof rules !== 'object' || Array.isArray(rules)) {
+        throw new Error(`--rules takes a JSON object of rule ids, for example '{"heading-marker-mixed":"on"}'; got ${value}`);
+    }
+
+    return rules;
 }
 
 /**
@@ -209,6 +229,7 @@ Options: --preset training --with mermaid,katex --no-renderers
          --footer "<html>" --footer-file FILE --version MARKER
          --split-at-heading N --animate-lists --slides-only --strict --static
          --no-includes --include-root DIR --no-notes --no-reveal-spoilers
+         --rules JSON (check: Carve lint rules on or off, as carve lint --rules)
          --legacy-dash-separator (read 0.1 --- slide boundaries)
 Upgrade: --write (without it, only report what would change)
 Import:  --separator RE --vertical-separator RE --no-vertical-separator

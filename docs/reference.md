@@ -91,6 +91,7 @@ them.
 | `--no-reveal-spoilers` | print without the slide that opens spoilers |
 | `--port N` | port for `watch` |
 | `--write` | `upgrade`: write the upgraded files instead of only reporting them |
+| `--rules JSON` | `check`: Carve lint rules on or off, as `carve lint --rules`, for example `'{"heading-marker-mixed":"on"}'` |
 | `--separator RE` | `import`: horizontal separator of the Markdown deck, default `\r?\n---\r?\n` |
 | `--vertical-separator RE` | `import`: vertical separator, default `\r?\n--\r?\n` |
 | `--no-vertical-separator` | `import`: the Markdown deck has no vertical slides |
