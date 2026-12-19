@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-19
+
+This patch moves decks to Carve 0.2.3 and lets `check` turn Carve lint rules on or off.
+
+### Improvements
+
+- `reveal-carve check --rules JSON` hands the rule settings to `carve lint --rules`. Carve 0.2.3 turns eight style rules off by default, such as `heading-marker-mixed`; `--rules '{"heading-marker-mixed":"on"}'` brings one back (#94).
+- The offline browser bundle is built on Carve 0.2.3, and `check` runs its lint and formatter. With the style rules off by default, `check` reports fewer style findings (#93).
+
+**Full Changelog**: https://github.com/markup-carve/reveal-carve/compare/0.2.2...0.2.3
+
 ## [0.2.2] - 2026-12-15
 
 This patch updates the engine and syntax highlighting used in reveal-carve decks.
