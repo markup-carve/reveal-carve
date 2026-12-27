@@ -36,12 +36,20 @@ export function buildHandout(source, toMarkdown, options = {}) {
         ? slides
         : slides.map((chunk) => extractFootnotes(chunk, definitions).body);
 
+    const parsed = bodies.map((chunk) => parseSlide(chunk, config));
+    // Without the notes, a definition that no visible slide uses may belong to them.
+    const listed = includeNotes ? new Set(definitions.keys()) : footnotesOf(
+        parsed.map((slide) => withoutLiterals(slide.body)).join('\n'),
+        new Map(Array.from(definitions, ([id, definition]) => [id, withoutLiterals(definition)])),
+    );
+    const shown = new Map([...listed].map((id) => [id, definitions.get(id)]));
+
     // The writer escapes a reference without a definition, so each fragment is converted with the
     // definitions it uses; the document carries them once, at its end. The writer's own definitions,
     // of inline footnotes, stay with the fragment.
     const convert = (text) => {
-        const used = config.footnotes === false ? new Set() : footnotesOf(text, definitions);
-        const markdown = toMarkdown(stripInSlideRuleMarkers(attachFootnotes(text, definitions))).trim();
+        const used = config.footnotes === false ? new Set() : footnotesOf(text, shown);
+        const markdown = toMarkdown(stripInSlideRuleMarkers(attachFootnotes(text, shown))).trim();
 
         if (!used.size) {
             return markdown;
@@ -84,7 +92,6 @@ export function buildHandout(source, toMarkdown, options = {}) {
 
     const agenda = (index, mode) => (mode === 'chapters' ? chapterAgendaList(index) : slideAgenda(index)).join('\n');
 
-    const parsed = bodies.map((chunk) => parseSlide(chunk, config));
     const pages = parsed
         .map((slide, index) => {
             const parts = [];
@@ -114,13 +121,8 @@ export function buildHandout(source, toMarkdown, options = {}) {
         })
         .filter(Boolean)
         .join('\n\n---\n\n');
-    // Without the notes, a definition that no visible slide uses may belong to them.
-    const listed = includeNotes ? new Set(definitions.keys()) : footnotesOf(
-        parsed.map((slide) => withoutLiterals(slide.body)).join('\n'),
-        new Map(Array.from(definitions, ([id, definition]) => [id, withoutLiterals(definition)])),
-    );
-    const footnotes = listed.size
-        ? toMarkdown([...listed].map((id) => definitions.get(id)).join('\n\n')).trim()
+    const footnotes = shown.size
+        ? toMarkdown([...shown.values()].join('\n\n')).trim()
         : '';
 
     return `${[pages, footnotes].filter(Boolean).join('\n\n')}\n`;

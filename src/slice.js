@@ -130,7 +130,7 @@ function literalSpans(source, { tildes = false } = {}) {
         }
 
         const content = line.slice(column);
-        terms = content.startsWith(':: ') || (terms && (columns.length > 0 || content.startsWith('%%')));
+        terms = content.startsWith(':: ') || (terms && (columns.length > 0 || /^%%(?!%)/.test(content)));
         const mark = matchAt(FENCE, content, 0)?.[1];
         text = !BLOCK.test(content) && (text || !/^(?:=+ |\{[^{}]*\}$|(?:> ?)+(?:`{3}|%{3}|$)|:: )/.test(content));
 
@@ -568,19 +568,19 @@ export function extractFootnotes(source, definitions = new Map()) {
     return { body: cuts.length ? splitAt(source, cuts).join('') : source, definitions };
 }
 
-// A code span, which ends with its paragraph at the latest, a comment, or an escaped character.
-const NO_REFERENCE = /(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)|(?<!\S)%%.*|\\[\s\S]/g;
+// A code span, which ends with its paragraph at the latest, a link target, a comment, or an escaped character.
+const NO_REFERENCE = /\]\([^()\n]*\)|(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)|(?<!\S)%%.*|\\[\s\S]/g;
 
 /** `text` without what the engine reads as code or a comment, so only real footnote references are left. */
 export function withoutLiterals(text) {
     return splitAt(text, literalSpans(text)).join('\n')
-        .replace(NO_REFERENCE, (match) => (match[0] === '\\' && match !== '\\[' ? match : ''));
+        .replace(NO_REFERENCE, (match) => (match[0] === ']' || (match[0] === '\\' && match !== '\\[') ? match : ''));
 }
 
 /** The names of the definitions `text` refers to, also through another definition. */
 export function footnotesOf(text, definitions) {
     const referenced = (part) => (part.includes('[^')
-        ? Array.from(part.matchAll(/\[\^([^[\]\n]+)\]/g), (match) => match[1]).filter((id) => definitions.has(id))
+        ? Array.from(splitAt(part, literalSpans(part)).join('\n').matchAll(/\[\^([^[\]\n]+)\]/g), (match) => match[1]).filter((id) => definitions.has(id))
         : []);
     const needed = new Set(definitions.size ? referenced(text) : []);
 

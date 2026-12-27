@@ -190,18 +190,22 @@ test('inline footnotes stay with their slide in the handout', async () => {
 test('a handout without notes tells a reference from code and comments', async () => {
     const toMarkdown = await findMarkdownWriter(carve);
     const listed = (body) => /secret/.test(
-        buildHandout(`${body}\n\n%% notes\nPrivate[^p]\n\n[^p]: secret`, toMarkdown, { notes: false }),
+        buildHandout(`${body}\n\n%% notes\nPrivate[^p]\n\n[^p]: secret ^[secret]`, toMarkdown, { notes: false }),
     );
 
     for (const body of ['Text %% [^p]', '%%hidden [^p]', 'Code `[^p]`', 'Escaped \\[^p]']) {
         assert.equal(listed(body), false, body);
     }
 
-    for (const body of ['See[^p]', '% See [^p]', 'a ` b\n\nSee[^p]\n\nc ` d', '`%% x` See[^p]']) {
+    for (const body of ['See[^p]', '% See [^p]', 'a ` b\n\nSee[^p]\n\nc ` d', '`%% x` See[^p]', '[x](/url "a %% b") See[^p]']) {
         assert.equal(listed(body), true, body);
     }
 });
 
 test('a comment between a term and its description hides nothing', () => {
     assert.equal(deck(`:: t\n%% c\n: ${FENCE}\n  %% notes\n  ${FENCE}\n\n***\n\n= B`).length, 2);
+});
+
+test('a reference in a fence left open attaches no definition', () => {
+    assert.doesNotMatch(deck(`A\n\n%% notes\nS[^p]\n\n[^p]: secret\n\n***\n\n${FENCE}\n[^p]`)[1], /secret/);
 });
