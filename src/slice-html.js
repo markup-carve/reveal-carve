@@ -112,7 +112,12 @@ export function animateListItems(html, options = {}) {
     // The lists open at this point, each with whether its items get a step.
     const open = [];
 
-    return html.replace(/<(\/?)(ul|ol|li)\b([^>]*)>/g, (tag, closing, name, attrs) => {
+    // A tag in the JSON of a chart is text, so script elements are passed over whole.
+    return html.replace(/<script\b[\s\S]*?<\/script>|<(\/?)(ul|ol|li)\b([^>]*)>/g, (tag, closing, name, attrs) => {
+        if (!name) {
+            return tag;
+        }
+
         if (name === 'li') {
             if (closing || !open.at(-1)) {
                 return tag;
@@ -333,7 +338,17 @@ export function keepInlineCodeMarkup(html) {
 // The ids the engine numbers from one in every render: footnotes, tab groups and code groups.
 const NUMBERED = '(?:fn|fnref)\\d+(?:-\\d+)?|tabs-\\d+(?:-\\d+)?|codegroup-\\d+(?:-tab-\\d+)?';
 const NUMBERED_ID = new RegExp(`\\sid="(${NUMBERED})"`, 'g');
-const NUMBERED_USE = new RegExp(`(\\s(?:id|name|for|href|aria-[a-z]+)="#?)(${NUMBERED})"`, 'g');
+const NUMBERED_USE = new RegExp(`(\\s(?:(?:id|name|for|aria-(?:labelledby|describedby|controls))="|href="#))(${NUMBERED})"`, 'g');
+const TAG_USING = new RegExp(`<[a-z][^>]*?="#?(?:${NUMBERED})"[^>]*>`, 'g');
+// The same ids, bare or prefixed, where an author writes one: `{#fn1}` or `id="fn1"`.
+const AUTHORED_ID = new RegExp(`(?:\\{[^{}\\n]*?#|\\bid=["']?)((?:s\\d+-)?(?:${NUMBERED}))(?![\\w-])`, 'g');
+
+const authoredIds = (source) => Array.from(source.matchAll(AUTHORED_ID), (match) => match[1]);
+
+/** What `uniqueIds` shares between the fragments of a page: its ids, and those its Carve `source` writes itself. */
+export function pageIds(source, used = []) {
+    return { used: new Set(used), authored: new Set(authoredIds(source)), next: 2 };
+}
 
 /**
  * Keep the engine's numbered ids unique in a page made of many renders. A
@@ -341,21 +356,29 @@ const NUMBERED_USE = new RegExp(`(\\s(?:id|name|for|href|aria-[a-z]+)="#?)(${NUM
  * at them, so its references stay on its own slide.
  *
  * @param {string} html
- * @param {{ used: Set<string>, next: number }} ids the page's ids, shared by its fragments
+ * @param {{ used: Set<string>, authored: Set<string>, next: number }} ids from `pageIds`
+ * @param {string} source the Carve source of `html`
  */
-export function uniqueIds(html, ids) {
+export function uniqueIds(html, ids, source) {
+    const authored = new Set(ids.authored.size ? authoredIds(source) : []);
     // An id quoted in a code sample counts too; that only makes a prefix more likely.
-    const own = Array.from(html.matchAll(NUMBERED_ID), (match) => match[1]);
+    const own = new Set(Array.from(html.matchAll(NUMBERED_ID), (match) => match[1]).filter((id) => !authored.has(id)));
     let prefix = '';
 
-    while (own.some((id) => ids.used.has(prefix + id))) {
+    while ([...own].some((id) => ids.used.has(prefix + id) || ids.authored.has(prefix + id))) {
         prefix = `s${ids.next}-`;
         ids.next += 1;
     }
 
     own.forEach((id) => ids.used.add(prefix + id));
 
-    return prefix
-        ? html.replace(/<[a-z][^>]*>/g, (tag) => tag.replace(NUMBERED_USE, `$1${prefix}$2"`))
-        : html;
+    if (!prefix) {
+        return html;
+    }
+
+    // The radios of a group share its name, which is the start of their ids.
+    const groups = new Set(Array.from(own, (id) => id.replace(/(?:-tab)?-\d+$/, '')));
+
+    return html.replace(TAG_USING, (tag) => tag.replace(NUMBERED_USE, (use, attribute, id) => (
+        own.has(id) || (attribute.startsWith(' name') && groups.has(id)) ? `${attribute}${prefix}${id}"` : use)));
 }

@@ -20,7 +20,7 @@
 
 import { readLegacyDashSeparator, readRenderers, splitFrontmatter } from './frontmatter-split.js';
 import { managedRenderers } from './renderer-runtime.js';
-import { renderDeck, DEFAULTS, deckSeparator } from './slice.js';
+import { renderDeck, DEFAULTS, deckSeparator, pageIds } from './slice.js';
 import { carveRenderer, extensionSpec, missingRenderers, resolveExtensions } from './extensions.js';
 import { setupTabs } from './tabs.js';
 import { setupTimer, stopTimer } from './timer.js';
@@ -315,15 +315,21 @@ async function convert(deck, isAlive = () => true) {
     // The engine is only needed when there is Carve to render. A deck built
     // ahead of time can still load this plugin for the footer and the tabs.
     const renderers = new Set();
-    const ids = {
-        used: new Set(Array.from(deck.getRevealElement().querySelectorAll('[id]'), (element) => element.id)),
-        next: 2,
-    };
+    const texts = [];
 
     for (const section of sections) {
+        texts.push(await sourceOf(section));
+    }
+
+    const ids = pageIds(
+        texts.join('\n'),
+        Array.from(deck.getRevealElement().querySelectorAll('[id]'), (element) => element.id),
+    );
+
+    for (const [index, section] of [...sections].entries()) {
         // The full parser stays in the build step. The browser reads the
         // renderer list and legacy boundary setting without a YAML library.
-        const text = await sourceOf(section);
+        const text = texts[index];
         const entry = splitFrontmatter(text);
         const selected = config.renderers ?? readRenderers(text);
         for (const name of selected) {renderers.add(name);}

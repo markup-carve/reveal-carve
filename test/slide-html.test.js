@@ -31,6 +31,13 @@ test('chart JSON survives a closing script tag and a comment opener in a string'
     assert.doesNotMatch(json, /<!--/);
 });
 
+test('list steps leave chart JSON alone', () => {
+    const data = { label: '<ul><li>example</li></ul>' };
+    const html = renderDeck(`%% fragments\n\n{.chart}\n\`\`\`json\n${JSON.stringify(data)}\n\`\`\``, render)[0];
+
+    assert.deepEqual(JSON.parse(/<script type="application\/json">(.*?)<\/script>/s.exec(html)[1]), data);
+});
+
 test('every item of a nested list reveals on its own', () => {
     const steps = [...deck('%% fragments\n\n- A\n  - B\n- C\n').querySelectorAll('li')];
 
@@ -70,6 +77,24 @@ test('footnotes on two slides point at their own notes', () => {
     assert.deepEqual(refs.map((ref) => page.querySelector(ref.getAttribute('href')).textContent.trim()), ['X↩', 'Y↩']);
     assert.deepEqual(refs.map((ref) => ref.getAttribute('href')), ['#fn1', '#s2-fn1']);
     assert.equal(page.querySelector('#s2-fn1 [role="doc-backlink"]').getAttribute('href'), '#s2-fnref1');
+});
+
+test('only what points at a renamed id is renamed', () => {
+    const source = '%% attr: id="fn22"\n\nA[^x]\n\n***\n\nB[^x] [there](#fn22) [file](fn1)\n\n[^x]: X';
+    const page = deck(source);
+
+    assert.ok(page.querySelector('#s2-fn1'));
+    assert.ok(page.querySelector('a[href="#fn22"]'));
+    assert.ok(page.querySelector('a[href="fn1"]'));
+});
+
+test('an id the author wrote is never taken or renamed', () => {
+    const page = deck('{#s2-fn1}\nA[^x]\n\n***\n\nB[^x]\n\n***\n\n{#fnref1}\nC\n\n[^x]: X');
+    const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);
+
+    assert.equal(new Set(ids).size, ids.length);
+    assert.equal(page.querySelector('#s2-fn1').textContent.trim()[0], 'A');
+    assert.equal(page.querySelector('#fnref1').textContent, 'C');
 });
 
 test('a slide body and its notes keep their footnotes apart', () => {
@@ -115,7 +140,7 @@ test('the theme pairs up to twenty tabs with their panels', () => {
 
     for (const group of ['tabs', 'code-group']) {
         for (let at = 1; at <= 20; at += 1) {
-            assert.ok(css.includes(`.${group}:has(.${group}-radio:nth-of-type(${at}):checked) .${group}-panel:nth-of-type(${at})`));
+            assert.ok(css.includes(`.${group}:has(> .${group}-radio:nth-of-type(${at}):checked) > .${group}-panel:nth-of-type(${at})`));
         }
     }
 });

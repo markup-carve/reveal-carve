@@ -7,8 +7,8 @@
  */
 
 import { splitFrontmatter } from './frontmatter-split.js';
-import { unwrapSections, moveCodeAttributes, animateListItems, mapElements, flattenDiagramFences, restoreDataFences, markDiffLines, keepInlineCodeMarkup, uniqueIds } from './slice-html.js';
-export { unwrapSections, moveCodeAttributes, animateListItems, mapElements, flattenDiagramFences, restoreDataFences, markDiffLines, keepInlineCodeMarkup, uniqueIds, CODE_ATTRIBUTES, DIAGRAM_CLASSES, DATA_CLASSES } from './slice-html.js';
+import { unwrapSections, moveCodeAttributes, animateListItems, mapElements, flattenDiagramFences, restoreDataFences, markDiffLines, keepInlineCodeMarkup, pageIds, uniqueIds } from './slice-html.js';
+export { unwrapSections, moveCodeAttributes, animateListItems, mapElements, flattenDiagramFences, restoreDataFences, markDiffLines, keepInlineCodeMarkup, pageIds, uniqueIds, CODE_ATTRIBUTES, DIAGRAM_CLASSES, DATA_CLASSES } from './slice-html.js';
 
 export const DEFAULTS = {
     // An imported in-slide rule carries a canonical Carve comment immediately
@@ -405,7 +405,7 @@ export function renderSlide(source, render, options = {}) {
             html = mapElements(html, config.elements);
         }
 
-        return config.ids ? uniqueIds(html, config.ids) : html;
+        return config.ids ? uniqueIds(html, config.ids, text) : html;
     };
 
     try {
@@ -791,7 +791,7 @@ export function renderDeck(source, render, options = {}) {
         .filter((stack) => stack.length);
     const parts = stacks.flat();
     config.definitions = definitions;
-    config.ids ??= { used: new Set(), next: 2 };
+    config.ids ??= pageIds(source);
 
     const withAgenda = (part) => (takeDirective(part, config.tocDirective).present
         ? agendaSlides(part, parts, config)
