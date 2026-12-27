@@ -50,7 +50,7 @@ test('a literal block ends with its container, so nothing after it is hidden', (
     assert.doesNotMatch(first, /hidden/);
     assert.match(second, /<aside class="notes">\s*<p>Speaker/);
 
-    for (const marker of ['- ', '- [ ] ', '- [!] ', 'a. ', 'iv. ', '1) ', '. ', '- - ', '[^n]: ', '- a\n\n  ']) {
+    for (const marker of ['- ', '- [ ] ', '- [!] ', 'a. ', 'iv. ', '1) ', '. ', '- - ', '[^n]: ', '- a\n\n  ', ':: t\n: ']) {
         for (const closer of ['', `    ${FENCE}\n`]) {
             const source = `x\n\n${marker}${FENCE}js\n    %% class: x\n${closer}\n***\n\n= B`;
 
@@ -58,6 +58,12 @@ test('a literal block ends with its container, so nothing after it is hidden', (
             assert.doesNotMatch(deck(source)[0], /<section class/, source);
         }
     }
+});
+
+test('text that only looks like a container hides nothing', () => {
+    // The engine knows no task state `a`, and a colon without a term is text.
+    assert.match(deck('- [a] %%%\n  %% notes\n  private')[0], /<aside class="notes">\s*<p>private/);
+    assert.equal(deck(`- a\n  - ${FENCE}\n\t%% notes\n\t${FENCE}\n\n***\n\n= B`).length, 2);
 });
 
 test('a list marker below paragraph text opens no container, as in the engine', () => {
@@ -93,7 +99,7 @@ test('a footnote keeps its continuation paragraphs', () => {
 });
 
 test('a definition stops where the engine starts a new block', () => {
-    for (const next of ['***\n\nNext', '::: note\nNext\n:::', '%% notes\nNext', '| Next |', `${FENCE}\nNext\n${FENCE}`]) {
+    for (const next of ['***\n\nNext', '::: note\nNext\n:::', '%% notes\nNext', '| Next |', '| Next | {.hi}', `${FENCE}\nNext\n${FENCE}`]) {
         const html = deck(`A[^n]\n\n[^n]: first\n${next}`).join('\n');
 
         assert.match(html, /<li id="fn1">\s*<p>first<a/, next);
@@ -102,7 +108,7 @@ test('a definition stops where the engine starts a new block', () => {
 });
 
 test('a definition keeps the lines the engine reads as its text', () => {
-    for (const line of ['***important***', '| plain text', '- x']) {
+    for (const line of ['***important***', '| plain text', '- x', '- x\n- y', '[Action]: make a plan']) {
         assert.equal(extractFootnotes(`[^a]: alpha\n${line}\nmore\n\nAfter`).body.trim(), 'After');
     }
 });
@@ -162,7 +168,7 @@ test('the handout keeps references whose definition is on another slide', async 
 
 test('a handout without notes leaves out their footnotes', async () => {
     const toMarkdown = await findMarkdownWriter(carve);
-    const source = 'Public[^a]\n\n%% notes\nPrivate[^p]\n\n[^p]: secret\n\n[^a]: see [^b]\n\n[^b]: shown';
+    const source = 'Public[^a] `[^p]`\n\n%% notes\nPrivate[^p]\n\n[^p]: secret\n\n[^a]: see [^b]\n\n[^b]: shown';
     const markdown = buildHandout(source, toMarkdown, { notes: false });
 
     assert.doesNotMatch(markdown, /secret|Private/);
@@ -170,11 +176,11 @@ test('a handout without notes leaves out their footnotes', async () => {
     assert.match(buildHandout(source, toMarkdown), /secret/);
 });
 
-test('inline footnotes get labels of their own in the handout', async () => {
+test('inline footnotes stay with their slide in the handout', async () => {
     const toMarkdown = await findMarkdownWriter(carve);
 
     assert.equal(
-        buildHandout('A[^a]^[hello] `[^1]`\n\n***\n\nB^[there]\n\n[^a]: alpha\n\n[^1]: note', toMarkdown),
-        'A[^a][^2] `[^1]`\n\n[^2]: hello\n\n---\n\nB[^3]\n\n[^3]: there\n\n[^a]: alpha\n[^1]: note\n',
+        buildHandout('A[^a]^[hello]\n\n***\n\nShow `[^` B[^a]^[there]\n\n[^a]: alpha', toMarkdown),
+        'A[^a][^1]\n\n[^1]: hello\n\n---\n\nShow `[^` B[^a][^1]\n\n[^1]: there\n\n[^a]: alpha\n',
     );
 });

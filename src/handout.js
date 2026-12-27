@@ -35,41 +35,21 @@ export function buildHandout(source, toMarkdown, options = {}) {
         ? slides
         : slides.map((chunk) => extractFootnotes(chunk, definitions).body);
 
-    // The writer numbers inline footnotes per fragment; in the document their labels must stay apart.
-    const labels = new Set(definitions.keys());
-    const relabel = (markdown, attached) => {
-        const { body, definitions: written } = extractFootnotes(markdown);
-        const renamed = new Map();
-
-        for (const id of written.keys()) {
-            if (!attached.has(id)) {
-                let label = id;
-
-                for (let number = 1; labels.has(label); number += 1) {
-                    label = String(number);
-                }
-
-                labels.add(label);
-                renamed.set(id, label);
-            }
-        }
-
-        // The first alternative keeps code as it is.
-        const rename = (text) => text.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\[\^([^\]]+)\]/g, (match, ticks, id) => (
-            renamed.has(id) ? `[^${renamed.get(id)}]` : match));
-        const inline = [...footnotesOf(body, written)].filter((id) => renamed.has(id)).map((id) => written.get(id));
-
-        return { whole: rename(markdown), fragment: rename([body.trim(), ...inline].join('\n\n')) };
-    };
-
     // The writer escapes a reference without a definition, so each fragment is converted with the
-    // definitions it uses; the document carries them once, at its end.
+    // definitions it uses; the document carries them once, at its end. The writer's own definitions,
+    // of inline footnotes, stay with the fragment.
     const convert = (text) => {
+        const used = config.footnotes === false ? new Set() : footnotesOf(text, definitions);
         const markdown = toMarkdown(stripInSlideRuleMarkers(attachFootnotes(text, definitions))).trim();
 
-        return config.footnotes === false || !markdown.includes('[^')
-            ? markdown
-            : relabel(markdown, footnotesOf(text, definitions)).fragment;
+        if (!used.size) {
+            return markdown;
+        }
+
+        const { body, definitions: written } = extractFootnotes(markdown);
+        const inline = [...written].filter(([id]) => !used.has(id)).map(([, note]) => note);
+
+        return [body.trim(), ...inline].join('\n\n');
     };
 
     // `%% toc` fills a slide in the deck; in a document the same directive has to
@@ -138,7 +118,7 @@ export function buildHandout(source, toMarkdown, options = {}) {
         ? new Set(definitions.keys())
         : footnotesOf(parsed.map((slide) => slide.body).join('\n'), definitions);
     const footnotes = listed.size
-        ? relabel(toMarkdown([...listed].map((id) => definitions.get(id)).join('\n\n')).trim(), listed).whole
+        ? toMarkdown([...listed].map((id) => definitions.get(id)).join('\n\n')).trim()
         : '';
 
     return `${[pages, footnotes].filter(Boolean).join('\n\n')}\n`;
