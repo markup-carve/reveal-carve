@@ -166,3 +166,64 @@ test('a missing region is reported, not dropped silently', () => {
     // C2-N-041: the 0.2 diagnostic of a region the file does not open.
     assert.match(warnings[0], /deck\.crv: Include "partial\.crv" was not expanded: the region rules is not opened in the file/);
 });
+
+test('a separator inside a fence stays code', () => {
+    for (const eol of ['\n', '\r\n']) {
+        for (const [fence, line] of [['```', '---'], ['~~~', '---'], ['```', '--']]) {
+            const markdown = `${fence}yaml\none\n${line}\ntwo\n${fence}\n\n---\n\n## Next\n`.replaceAll('\n', eol);
+            const { source, slides, warnings } = importMarkdownDeck(markdown, { engine: carve });
+
+            assert.equal(source, `\`\`\`yaml\none\n${line}\ntwo\n\`\`\`\n\n***\n\n== Next\n`);
+            assert.equal(slides, 2);
+            assert.deepEqual(warnings, []);
+        }
+    }
+});
+
+test('a fence left open does not swallow the slides after it', () => {
+    assert.equal(importMarkdownDeck('```\ncode\n\n---\n\n## Next\n', { engine: carve }).slides, 2);
+});
+
+test('a fence ends where GFM ends it, so the next separator still splits', () => {
+    const next = '\n---\n\n```\nb\n```\n';
+
+    for (const slide of [
+        '```\na\n```',
+        '  ```\na\n```\n',
+        '```inline``` code\n',
+        '- ```\n  a\n  ```\n',
+        '- ```\n  a\n\ntext\n',
+        '> ```\n> a\n\ntext\n',
+        '1. a\n\n   ```\n   b\n   ```\n',
+        '- a\n\n  ```\n  b\n\ntext\n',
+        '- a\n  - ```\n    b\n\n  c\n',
+    ]) {
+        for (const eol of ['\n', '\r\n']) {
+            const { slides } = importMarkdownDeck(`${slide}${next}`.replaceAll('\n', eol), { engine: carve });
+
+            assert.equal(slides, 2, JSON.stringify(slide));
+        }
+    }
+});
+
+test('a line GFM reads as code closes no fence', () => {
+    for (const line of ['> ```', '    ```', '``']) {
+        assert.equal(importMarkdownDeck(`\`\`\`md\n${line}\n\n---\n\nx\n\`\`\`\n`, { engine: carve }).slides, 1, line);
+    }
+});
+
+test('notes below a list item with an open fence stay notes', () => {
+    const { source } = importMarkdownDeck('- item\n\n  ```js\n  demo\n\nNote: private\n', { engine: carve });
+
+    assert.match(source, /%% notes\n\nprivate/);
+    assert.match(
+        importMarkdownDeck('- ~~~\n  sample\n\u00a0\u00a0Note: private\n', { engine: carve }).source,
+        /%% notes\n\nprivate/,
+    );
+});
+
+test('a notes line in a nested or tabbed fence stays code', () => {
+    for (const slide of ['- > ~~~md\n  > Note: x\n  > ~~~', '-\t~~~js\n    Note: x\n    ~~~', '~~~\n~~~\u00a0\nNote: x\n~~~', '  > - ~~~\n>   Note: x\n>   ~~~']) {
+        assert.doesNotMatch(importMarkdownDeck(slide, { engine: carve }).source, /%% notes/, slide);
+    }
+});
