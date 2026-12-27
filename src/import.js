@@ -8,7 +8,7 @@
  */
 
 import { separatorLines } from './lint.js';
-import { DEFAULTS } from './slice.js';
+import { DEFAULTS, slideSeparators } from './slice.js';
 
 export const MARKDOWN_DEFAULTS = {
     separator: '\\r?\\n---\\r?\\n',
@@ -17,6 +17,8 @@ export const MARKDOWN_DEFAULTS = {
 };
 
 const FENCE = /^(`{3,}|~{3,})(.*)$/;
+// GFM: the info string of a backtick fence holds no backtick.
+const FENCE_MARK = /^ {0,3}(`{3,}(?!.*`)|~{3,})/;
 const LINE_STEPS = /^(\s*\S*)\s*\[([^\]]*)\]\s*$/;
 const SLIDE_COMMENT = /<!--\s*\.slide:\s*([\s\S]*?)\s*-->[ \t]*\r?\n?/g;
 const ELEMENT_COMMENT = /<!--\s*\.element:/;
@@ -36,15 +38,13 @@ export function importMarkdownDeck(markdown, { engine, ...options } = {}) {
     }
 
     const config = { ...MARKDOWN_DEFAULTS, ...options };
-    const horizontal = new RegExp(config.separator, 'm');
-    const vertical = config.verticalSeparator ? new RegExp(config.verticalSeparator, 'm') : null;
     const warnings = [];
     let count = 0;
 
-    const stacks = markdown.replace(/^\uFEFF/, '').split(horizontal).map((stack) => {
+    const stacks = splitOutsideFences(markdown.replace(/^\uFEFF/, ''), config.separator).map((stack) => {
         // An empty chunk (a deck opening with a separator) would leave a leading
         // `---` that reads as frontmatter, so it is dropped.
-        const slides = (vertical ? stack.split(vertical) : [stack])
+        const slides = (config.verticalSeparator ? splitOutsideFences(stack, config.verticalSeparator) : [stack])
             .filter((slide) => slide.trim())
             .map((slide) => {
                 count += 1;
@@ -148,7 +148,7 @@ function splitNotes(markdown, separator) {
     return [lines.slice(0, at).join('\n'), [rest, ...lines.slice(at + 1)].join('\n').trim()];
 }
 
-/** Apply `edit` to each run of lines outside column-0 fences. */
+/** Apply `edit` to each run of lines outside fences. */
 function outsideFences(markdown, edit) {
     const lines = markdown.split('\n');
     const fenced = fencedLines(lines);
@@ -174,27 +174,124 @@ function outsideFences(markdown, edit) {
     return out.join('\n');
 }
 
-/** Indices of lines inside a column-0 fence, its delimiters included. */
-function fencedLines(lines) {
-    const inside = new Set();
-    let open = null;
+/** Split at the matches of `separator` that touch no closed fence. */
+function splitOutsideFences(markdown, separator) {
+    const lines = markdown.split('\n');
+    const fenced = fencedLines(lines, { closedOnly: true });
+    const spans = [];
+    let offset = 0;
 
     lines.forEach((line, index) => {
-        const match = FENCE.exec(line);
+        if (fenced.has(index)) {
+            // The line ending belongs to the separator that may follow.
+            spans.push([offset, offset + line.replace(/\r$/, '').length]);
+        }
 
-        if (open) {
+        offset += line.length + 1;
+    });
+
+    const parts = [];
+    let from = 0;
+    let at = 0;
+
+    for (const match of markdown.matchAll(new RegExp(separator, 'gm'))) {
+        const end = match.index + match[0].length;
+
+        while (at < spans.length && spans[at][1] <= match.index) {
+            at += 1;
+        }
+
+        if (at === spans.length || end <= spans[at][0]) {
+            parts.push(markdown.slice(from, match.index));
+            from = end;
+        }
+    }
+
+    return [...parts, markdown.slice(from)];
+}
+
+/** Indices of lines inside a fence, its delimiters included, as GFM finds them in quotes and list items. */
+function fencedLines(lines, { closedOnly = false } = {}) {
+    const inside = new Set();
+    // The blocks around the current line, outermost first: '>' for a quote, the width of its marker for a list item.
+    let containers = [];
+    let open = null;
+
+    lines.forEach((raw, index) => {
+        const line = expandTabs(raw.replace(/[ \t\r]+$/, ''));
+        const { depth, start } = enter(line, containers);
+        let at = start;
+
+        if (open && depth === containers.length) {
             inside.add(index);
 
-            if (match && match[1][0] === open[0] && match[1].length >= open.length && !match[2].trim()) {
+            if (open.closer.test(line.slice(at))) {
                 open = null;
             }
-        } else if (match) {
-            open = match[1];
+
+            return;
+        }
+
+        // A fence ends with the quote or list item it is in.
+        open = null;
+        containers = containers.slice(0, depth);
+
+        for (let opener; (opener = /^ {0,3}(?:(>) ?|(?:[-*+]|\d{1,9}[.)])(?: {1,4}(?=[^ ])| ))/.exec(line.slice(at)));) {
+            at += opener[0].length;
+            containers.push(opener[1] ?? opener[0].length);
+        }
+
+        const mark = FENCE_MARK.exec(line.slice(at))?.[1];
+
+        if (mark) {
+            open = { index, closer: new RegExp(`^ {0,3}${mark[0]}{${mark.length},}$`) };
             inside.add(index);
         }
     });
 
+    // Without a closer the fence ends with its slide, so it hides no separator.
+    if (open && closedOnly) {
+        return new Set([...inside].filter((index) => index < open.index));
+    }
+
     return inside;
+}
+
+/** How many of `containers` the line continues, and where its content starts. */
+function enter(line, containers) {
+    let at = 0;
+    let depth = 0;
+
+    for (const container of containers) {
+        if (container === '>') {
+            const marker = /^ {0,3}> ?/.exec(line.slice(at));
+
+            if (!marker) {
+                break;
+            }
+
+            at += marker[0].length;
+        } else if (/[^ ]/.test(line.slice(at, at + container))) {
+            break;
+        } else {
+            at += container;
+        }
+
+        depth += 1;
+    }
+
+    return { depth, start: at };
+}
+
+/** Tabs as spaces up to the next fourth column. */
+function expandTabs(line) {
+    let out = '';
+
+    for (const part of line.split(/(\t)/)) {
+        out += part === '\t' ? ' '.repeat(4 - (out.length % 4)) : part;
+    }
+
+    return out;
 }
 
 /**
@@ -288,7 +385,7 @@ function convertBlock(markdown, number, engine, warnings) {
     const carve = moveLineSteps(markdownLines, converted, number, warnings);
 
     for (const separator of [DEFAULTS.separator, DEFAULTS.verticalSeparator]) {
-        if (new RegExp(separator).test(`\n${carve}\n`)) {
+        if (slideSeparators(`\n${carve}\n`, separator).length) {
             warnings.push(`slide ${number}: a converted line reads as a slide separator; check the slide boundaries`);
             break;
         }

@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 
 import { readFrontmatter, mergeDeckOptions, FrontmatterError } from './frontmatter.js';
 import { buildPage, buildSlides, readSource } from './build.js';
-import { IncludeError } from './include.js';
+import { includesOf, IncludeError } from './include.js';
 import { buildHandout } from './handout.js';
 import { formatFindings, lintSource, maskSeparators, separatorLines } from './lint.js';
 import { serve } from './dev.js';
@@ -180,7 +180,7 @@ try {
 
             console.log(`\nTotal: ${plan.total} min over ${plan.planned} planned slides.`);
 
-            if (options.budget && plan.total > options.budget) {
+            if (options.budget !== undefined && plan.total > options.budget) {
                 console.error(`Over budget by ${plan.total - options.budget} min.`);
                 process.exit(1);
             }
@@ -354,10 +354,9 @@ try {
                         includes: { resolver: fileSystemResolver(root), file: relative(root, resolve(file)) },
                     });
 
-                    for (const dependency of carve.includeDependencies(document)) {
-                        if (dependency.read && dependency.file) {
-                            queue.push({ file: relative(process.cwd(), join(root, dependency.file)), root });
-                        }
+                    // A code include is literal source text (C2-N-042), whatever its extension.
+                    for (const include of includesOf(document).filter((node) => !node.options?.code)) {
+                        queue.push({ file: relative(process.cwd(), join(root, include.file)), root });
                     }
                 }
             }
