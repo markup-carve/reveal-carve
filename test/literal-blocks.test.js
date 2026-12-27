@@ -194,7 +194,7 @@ test('a handout without notes tells a reference from code and comments', async (
         buildHandout(`${body}\n\n%% notes\nPrivate[^p]\n\n[^p]: secret ^[secret]`, toMarkdown, { notes: false }),
     );
 
-    for (const body of ['Text %% [^p]', '%%hidden [^p]', 'Code `[^p]`', 'Escaped \\[^p]', '[x](/url "a %% [^p]")', 'A [^q %% b] [^p]', '![^q](/img "a [^p]")']) {
+    for (const body of ['Text %% [^p]', '%%hidden [^p]', 'Code `[^p]`', 'Escaped \\[^p]', '[x](/url "a %% [^p]")', 'A [^q %% b] [^p]', '![^q](/img "a [^p]")', '![text [^p]](/src)']) {
         assert.equal(listed(body), false, body);
     }
 
@@ -205,6 +205,11 @@ test('a handout without notes tells a reference from code and comments', async (
     assert.doesNotMatch(
         buildHandout('A\n\n%% notes\nPrivate[^p]\n\n[^p]: secret\n\n***\n\nCode `[^p]`\n\n```\nopen', toMarkdown, { notes: false }),
         /secret/,
+    );
+
+    assert.match(
+        buildHandout('A[^a] B[^unlisted0]\n\n[^a]: first\n\n[^unlisted0]: second', toMarkdown, { notes: false }),
+        /^A\[\^a\] B\[\^unlisted0\]\n[\s\S]*first[\s\S]*second/,
     );
 
     for (const body of ['See[^p]', '% See [^p]', 'a ` b\n\nSee[^p]\n\nc ` d', '`%% x` See[^p]', 'See[^p](also)', 'See [^q](also [^p])', '`value`%%%\n\n***\n\nSee[^p]', '[x](/url "a %% b") See[^p]']) {
@@ -235,6 +240,7 @@ test('an indented first heading or fence still counts', () => {
     const lint = (body) => lintSource(`= A\n\n***\n\n${body}`).map(({ code }) => code);
 
     assert.equal(headingOf('  = Topic\n\nText'), 'Topic');
+    assert.equal(headingOf('\uFEFF= Topic'), 'Topic');
     assert.equal(headingOf('  - item\n  %%%\n= Secret\n  %%%\n\n= Real'), 'Real');
     assert.deepEqual(lint(`  = Topic\n\n${'word '.repeat(60)}`), []);
     assert.deepEqual(lint(`  \`\`\`js\n${'x'.repeat(90)}\n\`\`\``), ['code-too-wide']);

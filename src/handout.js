@@ -36,15 +36,26 @@ export function buildHandout(source, toMarkdown, options = {}) {
         : slides.map((chunk) => extractFootnotes(chunk, definitions).body);
 
     const parsed = bodies.map((chunk) => parseSlide(chunk, config));
-    // The writer escapes a reference without a definition, and nothing else that looks like one. Under names
-    // nobody defines, one conversion therefore tells which definitions `text` uses.
+    // The writer escapes a reference as long as it has no definition, and nothing else changes with one. Names
+    // that occur nowhere else keep the writer's own numbers out of it.
+    let stem = 'unlisted';
+    while (source.includes(stem)) {
+        stem += 'x';
+    }
     const referred = (text) => {
         const names = [...definitions.keys()].filter((id) => text.includes(`[^${id}]`));
-        const markdown = names.length
-            ? toMarkdown(names.reduce((renamed, id, index) => renamed.replaceAll(`[^${id}]`, `[^unlisted${index}x]`), text))
-            : '';
 
-        return names.filter((_, index) => markdown.includes(`\\[^unlisted${index}x\\]`));
+        if (!names.length) {
+            return names;
+        }
+
+        const renamed = text.replace(/\[\^([^[\]\n]+)\]/g, (match, id) => (
+            names.includes(id) ? `[^${stem}${names.indexOf(id)}]` : match));
+        const bare = toMarkdown(renamed);
+        const defined = toMarkdown(`${names.map((_, index) => `[^${stem}${index}]: x`).join('\n')}\n\n${renamed}`);
+        const escaped = (markdown, index) => markdown.split(`\\[^${stem}${index}\\]`).length;
+
+        return names.filter((_, index) => escaped(bare, index) > escaped(defined, index));
     };
     // Without the notes, a definition that no visible slide uses may belong to them.
     const listed = new Set(includeNotes ? definitions.keys() : parsed.flatMap((slide) => referred(slide.body)));
