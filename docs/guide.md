@@ -153,7 +153,7 @@ reveal-carve upgrade slides/ --write                   # rewrite Carve 0.1 decks
 | `--title`, `--theme`, `--lang` | page title, reveal theme (default `white`), `<html lang>` |
 | `--reveal-base` | path to reveal's `dist`, default `node_modules/reveal.js/dist` |
 | `--css`, `--js` | extra stylesheets and scripts, repeatable |
-| `--split-at-heading N` | start a new slide at every level-N heading instead of `***` |
+| `--split-at-heading N` | start a new slide at every level-N heading instead of `***`, also below `%% notes`: a heading of that level ends the speaker notes, so use a deeper level or bold text for headings in notes |
 | `--legacy-dash-separator` | also split on 0.1 `---` boundaries while migrating |
 | `--animate-lists` | every list reveals one item at a time |
 | `--include-root DIR` | directory includes may not escape, default: the source's own |

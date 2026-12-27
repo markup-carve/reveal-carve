@@ -112,6 +112,9 @@ through its panels. Left and right stay with the deck, and once the group is at
 its last panel, down moves the deck on as usual - so a speaker with a clicker
 never has to reach for the mouse, and never gets stuck cycling one slide.
 
+The theme shows the panels of the first 20 tabs in a group. Later tabs have no
+visible panel, so split a larger group.
+
 `tabs`, `details` and `spoiler` are markup too: the theme styles them, and the
 demo site ships about thirty lines of script to make spoilers reveal. Copy that
 from `scripts/build-site.mjs` if you want the same behavior.

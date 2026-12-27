@@ -28,6 +28,10 @@ Separators: `***` starts the next slide, `--` the next slide in a vertical
 stack. Use `--legacy-dash-separator` to read 0.1 decks with `---` boundaries;
 `carve upgrade` converts those boundaries to `***`. `--split-at-heading N` starts one at every level-N heading instead.
 
+With `--split-at-heading N`, a level-N heading below `%% notes` also starts a
+slide. It ends the speaker notes, and the audience sees the text behind it. Use a
+deeper level or bold text for headings in notes.
+
 ## Attributes on a block
 
 | Written above the block | What it does |
@@ -77,7 +81,7 @@ them.
 | `--core-only` | no extensions at all |
 | `--smart-quotes LOCALE` | locale-aware quotation marks |
 | `--element CLASS=ELEMENT` | render a container class as a real element |
-| `--split-at-heading N` | a new slide at every level-N heading |
+| `--split-at-heading N` | a new slide at every level-N heading; such a heading ends the speaker notes |
 | `--legacy-dash-separator` | also split on 0.1 `---` boundaries |
 | `--animate-lists` | every list reveals one item at a time |
 | `--include-root DIR` | directory includes may not escape |
