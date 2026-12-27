@@ -359,10 +359,12 @@ export function pageIds(source, used = []) {
  */
 export function uniqueIds(html, ids) {
     const notes = [...html.matchAll(/<aside\b[^>]*\srole="doc-endnotes"/g)].pop()?.index ?? -1;
+    const referred = new Set(Array.from(html.matchAll(NUMBERED_TAG))
+        .flatMap(([tag]) => (/\srole="doc-noteref"/.test(tag) ? / href="#([^"]+)"/.exec(tag)?.[1] ?? [] : [])));
     const generated = (tag, name, offset) => {
         switch (name) {
             case 'a': return /\srole="doc-(?:noteref|backlink)"/.test(tag);
-            case 'li': return notes !== -1 && offset > notes;
+            case 'li': return notes !== -1 && offset > notes && referred.has(/ id="([^"]+)"/.exec(tag)?.[1]);
             default: return name === 'label' || tag.includes(' type="radio"');
         }
     };

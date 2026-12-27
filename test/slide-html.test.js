@@ -125,6 +125,12 @@ test('only the notes the engine lists at the end are renamed', () => {
     assert.equal(new Set(refs.map((ref) => ref.getAttribute('href'))).size, 3);
 });
 
+test('an item of an aside with the role of endnotes keeps its id', () => {
+    const page = deck('::: {.wide role="doc-endnotes"}\nMine\n:::\n\n-{#fn22} Item\n\n[Jump](#fn22)', { elements: { wide: 'aside' } });
+
+    assert.ok(page.querySelector('#fn22'));
+});
+
 test('a slide body and its notes keep their footnotes apart', () => {
     const page = deck('A[^x]\n\n%% notes\nS[^x]\n\n[^x]: X');
     const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);
