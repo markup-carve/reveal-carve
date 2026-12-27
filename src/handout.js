@@ -49,8 +49,8 @@ export function buildHandout(source, toMarkdown, options = {}) {
             return names;
         }
 
-        const renamed = text.replace(/\[\^([^[\]\n]+)\]/g, (match, id) => (
-            names.includes(id) ? `[^${stem}${names.indexOf(id)}]` : match));
+        const pattern = names.map((id) => id.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|');
+        const renamed = text.replace(new RegExp(`\\[\\^(${pattern})\\]`, 'g'), (_, id) => `[^${stem}${names.indexOf(id)}]`);
         const bare = toMarkdown(renamed);
         const defined = toMarkdown(`${names.map((_, index) => `[^${stem}${index}]: x`).join('\n')}\n\n${renamed}`);
         const escaped = (markdown, index) => markdown.split(`\\[^${stem}${index}\\]`).length;
