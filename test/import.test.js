@@ -216,10 +216,14 @@ test('notes below a list item with an open fence stay notes', () => {
     const { source } = importMarkdownDeck('- item\n\n  ```js\n  demo\n\nNote: private\n', { engine: carve });
 
     assert.match(source, /%% notes\n\nprivate/);
+    assert.match(
+        importMarkdownDeck('- ~~~\n  sample\n\u00a0\u00a0Note: private\n', { engine: carve }).source,
+        /%% notes\n\nprivate/,
+    );
 });
 
 test('a notes line in a nested or tabbed fence stays code', () => {
-    for (const slide of ['- > ~~~md\n  > Note: x\n  > ~~~', '-\t~~~js\n    Note: x\n    ~~~', '~~~\n~~~\u00a0\nNote: x\n~~~']) {
+    for (const slide of ['- > ~~~md\n  > Note: x\n  > ~~~', '-\t~~~js\n    Note: x\n    ~~~', '~~~\n~~~\u00a0\nNote: x\n~~~', '  > - ~~~\n>   Note: x\n>   ~~~']) {
         assert.doesNotMatch(importMarkdownDeck(slide, { engine: carve }).source, /%% notes/, slide);
     }
 });

@@ -213,7 +213,7 @@ function splitOutsideFences(markdown, separator) {
 /** Indices of lines inside a fence, its delimiters included, as GFM finds them in quotes and list items. */
 function fencedLines(lines, { closedOnly = false } = {}) {
     const inside = new Set();
-    // The blocks around the current line, outermost first: '>' for a quote, the content column for a list item.
+    // The blocks around the current line, outermost first: '>' for a quote, the width of its marker for a list item.
     let containers = [];
     let open = null;
 
@@ -238,7 +238,7 @@ function fencedLines(lines, { closedOnly = false } = {}) {
 
         for (let opener; (opener = /^ {0,3}(?:(>) ?|(?:[-*+]|\d{1,9}[.)])(?: {1,4}(?=[^ ])| ))/.exec(line.slice(at)));) {
             at += opener[0].length;
-            containers.push(opener[1] ?? at);
+            containers.push(opener[1] ?? opener[0].length);
         }
 
         const mark = FENCE_MARK.exec(line.slice(at))?.[1];
@@ -271,10 +271,10 @@ function enter(line, containers) {
             }
 
             at += marker[0].length;
-        } else if (line.slice(at, container).trim()) {
+        } else if (/[^ ]/.test(line.slice(at, at + container))) {
             break;
         } else {
-            at = Math.max(at, container);
+            at += container;
         }
 
         depth += 1;
