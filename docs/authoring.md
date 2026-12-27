@@ -96,6 +96,10 @@ points at. reveal-carve collects the definitions and gives each one to the slide
 that references it. An unreferenced definition is dropped rather than shown on its
 own. Pass `footnotes: false` to leave the source alone.
 
+The handout does not collect them. There a reference to a definition on another
+slide stays plain text, and a definition that only the speaker notes use still
+prints when it stands on a visible slide, also with `--no-notes`.
+
 ### Tabs and code groups from the keyboard
 
 On a slide carrying a tab group or a code group, the up and down keys step
