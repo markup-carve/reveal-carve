@@ -194,3 +194,49 @@ test('the theme pairs up to twenty tabs with their panels', () => {
         }
     }
 });
+
+test('a footnote before a heading that reads like its id gets another one', () => {
+    for (const heading of ['= fn1', '## *fn1*!', '- = [fn1](x)', '= fnref 1 %% x\n\n= fn1']) {
+        const page = deck(`A[^x]\n\n***\n\n${heading}\n\n[^x]: X`);
+        const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);
+
+        assert.equal(new Set(ids).size, ids.length, heading);
+        assert.ok(['H1', 'H2'].includes(page.querySelector('#fn1').tagName.toUpperCase()), heading);
+        assert.ok(page.querySelector('li#s2-fn1'), heading);
+    }
+});
+
+test('the copy of a slide with a spoiler has ids of its own', () => {
+    const spoiler = '[secret]{.spoiler}';
+    const page = deck(
+        `%% attr: id="me"\n\n= Head\n\n${spoiler} A[^x] [Head](#Head) [next](#Next)\n\n${TABS}\n\n***\n\n= Next\n\nB[^x]\n\n[^x]: X`,
+        { revealSpoilers: true },
+    );
+    const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);
+    const [original, copy, next] = page.querySelectorAll('section');
+
+    assert.equal(new Set(ids).size, ids.length);
+    assert.equal(original.id, 'me');
+    assert.ok(copy.classList.contains('spoilers-open'));
+    assert.ok(original.querySelector('h1#Head'));
+    assert.ok(copy.querySelector(copy.querySelector('[role="doc-noteref"]').getAttribute('href')));
+    assert.equal(copy.querySelector('p a:not([role])').getAttribute('href'), `#${copy.querySelector('h1').id}`);
+    assert.ok(copy.querySelector('a[href="#Next"]'));
+    assert.ok(next.querySelector(next.querySelector('[role="doc-noteref"]').getAttribute('href')));
+
+    const radios = [...copy.querySelectorAll('input[type="radio"]')];
+    assert.equal(new Set(radios.map((radio) => radio.getAttribute('name'))).size, 1);
+    assert.notEqual(radios[0].getAttribute('name'), original.querySelector('input').getAttribute('name'));
+    assert.ok(radios.every((radio) => copy.querySelector(`label[for="${radio.id}"]`)));
+});
+
+test('the copy of a slide leaves text that looks like an id alone', () => {
+    const html = '<b class="spoiler">x</b><p id="a" title=\'the id="a"\' data-id="a"></p>'
+        + '<script type="application/json">{"x":"<i id=\\"a\\">"}</script>'
+        + '<svg aria-labelledby="a b"></svg>';
+    const [slide] = renderDeck('A', () => html, { revealSpoilers: true });
+    const copy = slide.slice(slide.indexOf('<section', 1));
+
+    assert.equal(copy, `<section class="spoilers-open">\n${html
+        .replace('<p id="a"', '<p id="s2-a"').replace('"a b"', '"s2-a b"')}\n</section>`);
+});

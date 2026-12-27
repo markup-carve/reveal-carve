@@ -344,9 +344,37 @@ const NUMBERED_USE = new RegExp(`(\\s(?:(?:id|name|for)="|href="#))(${NUMBERED})
 // The same ids, bare or prefixed, as an author may write them: `{#fn1}` or `id="fn1"`.
 const AUTHORED_ID = new RegExp(`(?:\\{[^{}\\n]*?#|\\bid=["']?)((?:s\\d+-)?(?:${NUMBERED}))(?![\\w-])`, 'g');
 
+const HEADING_LINE = /^[ \t]*(?:(?:[-*+>.:]|\w{1,9}[.)]|\[.\])[ \t]+)*(?:={1,6}|#{1,6}) +(.+)$/gm;
+const WHOLE_NUMBERED = new RegExp(`^(?:s\\d+-)?(?:${NUMBERED})$`);
+
+/** The numbered ids that headings of `source` get from their text, the way the engine derives them. */
+function headingIds(source) {
+    return Array.from(source.matchAll(HEADING_LINE), ([, text]) => text
+        .replace(/\]\([^)]*\)|\[\^[^\]]*\]|[ \t]%%.*/g, ' ')
+        .replace(/[^\p{L}\p{N}]+/gu, '-')
+        .replace(/^-|-$/g, ''))
+        .filter((id) => WHOLE_NUMBERED.test(id));
+}
+
 /** What `uniqueIds` shares between the fragments of a page: its ids, and those its Carve `source` seems to write. */
 export function pageIds(source, used = []) {
-    return { used: new Set([...used, ...Array.from(source.matchAll(AUTHORED_ID), (match) => match[1])]), next: 2 };
+    const authored = Array.from(source.matchAll(AUTHORED_ID), (match) => match[1]);
+
+    return { used: new Set([...used, ...authored, ...headingIds(source)]), next: 2 };
+}
+
+/** Take `own` ids on a page; returns the prefix that keeps them unique, empty if all of them are free. */
+function reserveIds(own, ids) {
+    let prefix = '';
+
+    while ([...own].some((id) => ids.used.has(prefix + id))) {
+        prefix = `s${ids.next}-`;
+        ids.next += 1;
+    }
+
+    own.forEach((id) => ids.used.add(prefix + id));
+
+    return prefix;
 }
 
 /**
@@ -375,14 +403,7 @@ export function uniqueIds(html, ids) {
 
     Array.from(html.matchAll(HEADING_ID), ([, id]) => ids.used.add(id));
 
-    let prefix = '';
-
-    while ([...own].some((id) => ids.used.has(prefix + id))) {
-        prefix = `s${ids.next}-`;
-        ids.next += 1;
-    }
-
-    own.forEach((id) => ids.used.add(prefix + id));
+    const prefix = reserveIds(own, ids);
 
     if (!prefix) {
         return html;
@@ -394,4 +415,52 @@ export function uniqueIds(html, ids) {
     return html.replace(NUMBERED_TAG, (tag, name, offset) => (generated(tag, name, offset)
         ? tag.replace(NUMBERED_USE, (use, attribute, id) => (renamed.has(id) ? `${attribute}${prefix}${id}"` : use))
         : tag));
+}
+
+// Script elements and comments are matched whole, so that tags in their text are passed over.
+const TAG = /<script\b[\s\S]*?<\/script>|<!--[\s\S]*?-->|<[a-z][a-z\d-]*\s(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+const ATTRIBUTE = /(\s)([^\s"'=<>/]+)(\s*=\s*)("[^"]*"|'[^']*')/g;
+const REFERRING = /^(?:for|aria-(?:labelledby|describedby|controls|owns|details|flowto))$/i;
+
+/**
+ * A copy of `html` for the same page: every id and radio group gets a prefix,
+ * and so does what refers to one inside the copy.
+ *
+ * @param {string} html
+ * @param {{ used: Set<string>, next: number }} ids from `pageIds`
+ */
+export function copyWithOwnIds(html, ids) {
+    const rewrite = (change) => html.replace(TAG, (tag) => (/^<(?:script\b|!--)/i.test(tag)
+        ? tag
+        : tag.replace(ATTRIBUTE, (match, gap, name, equals, quoted) => {
+            const radio = /^name$/i.test(name) && /^<input\b[^>]*\stype=["']?radio\b/i.test(tag);
+            const value = change(quoted.slice(1, -1), radio || /^id$/i.test(name), name);
+
+            return `${gap}${name}${equals}${quoted[0]}${value}${quoted[0]}`;
+        })));
+    const own = new Set();
+
+    rewrite((value, defines) => {
+        if (defines) {
+            own.add(value);
+        }
+
+        return value;
+    });
+    own.forEach((id) => ids.used.add(id));
+
+    const prefix = reserveIds(own, ids);
+    const renamed = (id) => (own.has(id) ? prefix + id : id);
+
+    return rewrite((value, defines, name) => {
+        if (defines) {
+            return renamed(value);
+        }
+
+        if (/^(?:xlink:)?href$/i.test(name) && value.startsWith('#')) {
+            return `#${renamed(value.slice(1))}`;
+        }
+
+        return REFERRING.test(name) ? value.replace(/\S+/g, renamed) : value;
+    });
 }

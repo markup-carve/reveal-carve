@@ -7,7 +7,7 @@
  */
 
 import { splitFrontmatter } from './frontmatter-split.js';
-import { unwrapSections, moveCodeAttributes, animateListItems, mapElements, flattenDiagramFences, restoreDataFences, markDiffLines, keepInlineCodeMarkup, pageIds, uniqueIds } from './slice-html.js';
+import { unwrapSections, moveCodeAttributes, animateListItems, mapElements, flattenDiagramFences, restoreDataFences, markDiffLines, keepInlineCodeMarkup, pageIds, uniqueIds, copyWithOwnIds } from './slice-html.js';
 export { unwrapSections, moveCodeAttributes, animateListItems, mapElements, flattenDiagramFences, restoreDataFences, markDiffLines, keepInlineCodeMarkup, pageIds, uniqueIds, CODE_ATTRIBUTES, DIAGRAM_CLASSES, DATA_CLASSES } from './slice-html.js';
 
 export const DEFAULTS = {
@@ -433,14 +433,15 @@ export function renderSlide(source, render, options = {}) {
 /**
  * A printed deck cannot be clicked, so a spoiler stays blacked out on paper and
  * the reader never gets the answer. This repeats the slide with the spoilers
- * open, which is what a handout should carry.
+ * open, which is what a handout should carry. `ids` from `pageIds` keeps the ids
+ * of the copy apart from those on the page.
  */
-export function withRevealedSpoilers(sectionHtml) {
+export function withRevealedSpoilers(sectionHtml, ids = pageIds('')) {
     if (!/class="[^"]*\bspoiler\b/.test(sectionHtml)) {
         return sectionHtml;
     }
 
-    const opened = sectionHtml.replace(
+    const opened = copyWithOwnIds(sectionHtml, ids).replace(
         /^<section([^>]*)>/,
         (match, attrs) => (/\bclass="/.test(attrs)
             ? `<section${attrs.replace(/class="([^"]*)"/, 'class="$1 spoilers-open"')}>`
@@ -823,6 +824,6 @@ export function renderDeck(source, render, options = {}) {
 
             const slide = renderSlide(stack[0], render, config);
 
-            return config.revealSpoilers ? withRevealedSpoilers(slide) : slide;
+            return config.revealSpoilers ? withRevealedSpoilers(slide, config.ids) : slide;
         });
 }
