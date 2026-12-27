@@ -197,7 +197,7 @@ test('a handout without notes tells a reference from code and comments', async (
         assert.equal(listed(body), false, body);
     }
 
-    for (const body of ['See[^p]', '% See [^p]', 'a ` b\n\nSee[^p]\n\nc ` d', '`%% x` See[^p]', '`value`%%%\n\n***\n\nSee[^p]', '[x](/url "a %% b") See[^p]']) {
+    for (const body of ['See[^p]', '% See [^p]', 'a ` b\n\nSee[^p]\n\nc ` d', '`%% x` See[^p]', 'See[^p](also)', 'See [^q](also [^p])', '`value`%%%\n\n***\n\nSee[^p]', '[x](/url "a %% b") See[^p]']) {
         assert.equal(listed(body), true, body);
     }
 });
@@ -212,4 +212,11 @@ test('a reference in a fence left open attaches no definition', () => {
 
 test('a fence at the column of the list marker above is outside the list', () => {
     assert.match(deck(`= A\n\n  - item\n  ${FENCE}\n  code\n  ${FENCE}\nSee[^p]\n\n***\n\n= B\n\n[^p]: note`)[0], /note/);
+});
+
+test('an indented first line keeps its place, so a comment below it stays closed', () => {
+    const [slide] = deck('  - item\n  %%%\n%% notes\nPrivate\n  %%%\n\nShow');
+
+    assert.doesNotMatch(slide, /Private/);
+    assert.match(slide, /Show/);
 });

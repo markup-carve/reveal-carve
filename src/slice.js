@@ -293,6 +293,11 @@ function takeDirective(source, pattern) {
     };
 }
 
+/** `text` without blank lines around it. The indentation of its first line stays: it decides what is in a list. */
+function withoutBlankEnds(text) {
+    return text.trimEnd().replace(/^(?:[ \t]*\r?\n)+/, '');
+}
+
 /**
  * Split one slide's source into its body, its speaker notes and the attributes
  * declared through `%%` comment directives. The directives stay valid Carve
@@ -322,8 +327,8 @@ export function parseSlide(source, options = {}) {
         toc: withToc.present,
         tocMode: withToc.value || 'slides',
         minutes: withMinutes.value ? Number(withMinutes.value) : 0,
-        body: body.trim(),
-        notes: noteParts.join('\n').trim(),
+        body: withoutBlankEnds(body),
+        notes: withoutBlankEnds(noteParts.join('\n')),
     };
 }
 
@@ -568,15 +573,15 @@ export function extractFootnotes(source, definitions = new Map()) {
     return { body: cuts.length ? splitAt(source, cuts).join('') : source, definitions };
 }
 
-// A code span, which ends with its paragraph at the latest, a link target, a comment, or an escaped character.
-const NO_REFERENCE = /\]\([^()\n]*\)|(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)|(?<!\S)%%.*|\\[\s\S]/g;
+// A reference, kept; else a code span within its paragraph, a link target, a comment or an escaped character.
+const NO_REFERENCE = /\[\^[^[\]\n]+\]|\]\([^()\n]*\)|(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)|(?<!\S)%%.*|\\[\s\S]/g;
 
 const withoutBlocks = (text) => splitAt(text, literalSpans(text)).join('\n');
 
 /** `text` without what the engine reads as code or a comment, so only real footnote references are left. */
 export function withoutLiterals(text) {
     return withoutBlocks(text)
-        .replace(NO_REFERENCE, (match) => (match[0] === '\\' && match !== '\\[' ? match : match[0] === ']' ? ']' : ''));
+        .replace(NO_REFERENCE, (match) => (match[0] === '[' || (match[0] === '\\' && match !== '\\[') ? match : match[0] === ']' ? ']' : ''));
 }
 
 /** The names of the definitions `text` refers to, also through another one; `strip` takes out what is no text. */
