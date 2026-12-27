@@ -131,9 +131,10 @@ export function lintSource(source, options = {}) {
         }
 
         const slide = parseSlide(chunk, config);
+        const body = slide.body.trimStart();
         const number = index + 1;
 
-        if (!/^(?:#{1,6}|={1,6})\s/m.test(slide.body) && slide.body.length > 200) {
+        if (!/^(?:#{1,6}|={1,6})\s/m.test(body) && body.length > 200) {
             findings.push({
                 level: 'warning',
                 line: 0,
@@ -142,7 +143,7 @@ export function lintSource(source, options = {}) {
             });
         }
 
-        const words = slide.body.replace(/```[\s\S]*?```/g, '').split(/\s+/).filter(Boolean).length;
+        const words = body.replace(/```[\s\S]*?```/g, '').split(/\s+/).filter(Boolean).length;
 
         if (words > (config.wordBudget || 90)) {
             findings.push({
@@ -155,7 +156,7 @@ export function lintSource(source, options = {}) {
 
         // Only lines inside a fence count: a sentence with brackets in it is prose,
         // and an earlier heuristic that guessed from punctuation flagged exactly that.
-        const fences = slide.body.match(/^(`{3,})[^\n]*\n([\s\S]*?)^\1[^\n]*$/gm) || [];
+        const fences = body.match(/^(`{3,})[^\n]*\n([\s\S]*?)^\1[^\n]*$/gm) || [];
         const longest = fences
             .flatMap((block) => block.split('\n').slice(1, -1))
             .reduce((max, text) => Math.max(max, text.length), 0);

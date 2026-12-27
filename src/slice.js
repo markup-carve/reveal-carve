@@ -45,78 +45,206 @@ export function hasLegacyDashBoundary(source, options = {}) {
         .some(([start, end]) => /\r?\n---\r?\n/.test(source.slice(start, end)));
 }
 
-const METADATA = 'metadata';
+// The marker of a list item, a definition or a footnote; the content below it is indented deeper than the marker.
+const CONTAINER = /(?:(?:[-*+.]|(?:\d+|[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)]) +(?:\[[ !/>?X_x-]\] +)?|(?::|\[\^[^\]\n]+\]:) +)/y;
+const FENCE = /(`{3,}(?!.*`)|%{3,}|~{3,}).*/y;
 // C2-B-164: three hyphens and one format word, glued or after one space.
 const METADATA_OPENER = /^--- ?[A-Za-z0-9]+[ \t]*$/;
+const MARK = /`{3}|%{3}|~{3}|^---/m;
 
 /**
- * The slide separators of `source`, as `[start, end)` string offsets: a separator inside a fence or right
- * below a `% in-slide-rule` comment is not one.
+ * The literal spans of `source`, as `[start, end)` string offsets: code fences, `%%%` comments and metadata
+ * blocks, delimiters included. A span ends with its closer or with the container it is in. A tilde run opens a
+ * fence only in Carve 0.1.
  */
-export function slideSeparators(source, separator) {
-    const fenced = [];
-    let open = null;
-    let offset = 0;
-    let previous = '';
+function literalSpans(source, { tildes = false } = {}) {
+    const spans = [];
 
-    for (const line of source.split('\n')) {
-        const text = line.replace(/\r$/, '');
-        const match = /^ {0,3}(`{3,})(.*)$/.exec(text);
-        if (open === METADATA) {
-            fenced.push([offset, offset + text.length]);
-            if (/^---[ \t]*$/.test(text)) {
-                open = null;
-            }
-        } else if (open) {
-            fenced.push([offset, offset + text.length]);
-            if (match && match[1][0] === open[0] && match[1].length >= open.length && !match[2].trim()) {
-                open = null;
-            }
-        } else if (match) {
-            open = match[1];
-            fenced.push([offset, offset + text.length]);
-        } else if (METADATA_OPENER.test(text) && (!previous.trim() || /^\{.*\}[ \t]*$/.test(previous))) {
-            // C2-B-232: a typed metadata block after line 1; its `---` closer is no slide separator.
-            open = METADATA;
-            fenced.push([offset, offset + text.length]);
-        }
-        previous = text;
-        offset += line.length + 1;
+    if (!MARK.test(source)) {
+        return spans;
     }
 
-    const found = [];
-    let fenceIndex = 0;
-    for (const match of source.matchAll(new RegExp(separator, 'gm'))) {
-        const end = match.index + match[0].length;
-        while (fenceIndex < fenced.length && fenced[fenceIndex][1] <= match.index) {
-            fenceIndex += 1;
-        }
-        if (fenceIndex < fenced.length && match.index < fenced[fenceIndex][1] && end > fenced[fenceIndex][0]) {
+    // The columns of the container markers around the current line.
+    const columns = [];
+    let open = null;
+    let previous = '';
+    let textEnd = 0;
+    // Whether the line above is paragraph text: no list starts right below it, and text there stays in its container.
+    let text = false;
+    let terms = false;
+
+    for (let at = 0, next; at < source.length; at = next) {
+        next = source.indexOf('\n', at) + 1 || source.length;
+        const line = source.slice(at, next).trimEnd();
+        const before = previous;
+        previous = line;
+
+        if (!line) {
+            text = false;
             continue;
         }
+
+        let column = line.search(/\S/);
+        const tabs = indentOf(line) - column;
+        const nested = columns.length > 0;
+
+        // A comment also ends at an unindented closer; other content ends with its container.
+        // A comment line stays with the item above it.
+        if (!(open?.comment && open.closer.test(line)) && (open || !/^[ \t]*%%(?!%)/.test(line))
+            && !(text && !BLOCK.test(line.slice(column)) && !(nested && LIST_ITEM.test(line.slice(column))))) {
+            while (columns.length && column + tabs <= columns.at(-1)) {
+                columns.pop();
+            }
+        }
+
+        if (open && columns.length < open.depth) {
+            spans.push([open.start, textEnd]);
+            open = null;
+        }
+
+        textEnd = at + line.length;
+
+        if (open) {
+            if (open.closer.test(line)) {
+                spans.push([open.start, textEnd]);
+                open = null;
+            }
+
+            continue;
+        }
+
+        // C2-B-232: a typed metadata block after line 1; its `---` closer is no slide separator.
+        if (METADATA_OPENER.test(line) && (!before || /^\{.*\}$/.test(before))) {
+            open = { start: at, depth: 0, closer: /^---$/ };
+            text = false;
+            continue;
+        }
+
+        for (let marker; (nested || !text) && (marker = matchAt(CONTAINER, line, column)); column += marker[0].length) {
+            // Without a term above, a colon is text.
+            if (marker[0][0] === ':' && !terms) {
+                break;
+            }
+
+            columns.push(column + tabs);
+        }
+
+        const content = line.slice(column);
+        terms = content.startsWith(':: ') || (terms && (columns.length > 0 || /^%%(?!%)/.test(content)));
+        const mark = matchAt(FENCE, content, 0)?.[1];
+        text = !BLOCK.test(content) && (text || !/^(?:=+ |\{[^{}]*\}$|(?:> ?)+(?:`{3}|%{3}|$)|:: )/.test(content));
+
+        if (mark && (mark[0] !== '~' || tildes)) {
+            text = false;
+            open = {
+                start: at + column,
+                depth: columns.length,
+                comment: mark[0] === '%',
+                closer: new RegExp(`^[ \\t]*${mark[0]}{${mark.length},}$`),
+            };
+        }
+    }
+
+    if (open) {
+        spans.push([open.start, source.length]);
+    }
+
+    return spans;
+}
+
+/** The column of the first character that is no space or tab; tabs stop at every fourth one. */
+function indentOf(line) {
+    const indent = /^[ \t]*/.exec(line)[0];
+
+    return indent.includes('\t') ? [...indent].reduce((at, char) => (char === '\t' ? at + 4 - (at % 4) : at + 1), 0) : indent.length;
+}
+
+function matchAt(sticky, text, index) {
+    sticky.lastIndex = index;
+
+    return sticky.exec(text);
+}
+
+/** Where the line above the one at `index` starts. */
+function previousLine(source, index) {
+    return index < 2 ? 0 : source.lastIndexOf('\n', index - 2) + 1;
+}
+
+const expressions = new Map();
+
+/** The matches of `pattern` that touch no literal span of `source`. */
+function* freeMatches(source, pattern, options) {
+    const key = pattern?.source ?? pattern;
+
+    if (!expressions.has(key)) {
+        expressions.set(key, new RegExp(key, 'gm'));
+    }
+
+    const expression = expressions.get(key);
+    let spans = null;
+    let at = 0;
+    let from = 0;
+
+    for (;;) {
+        expression.lastIndex = from;
+        const match = expression.exec(source);
+
+        if (!match) {
+            return;
+        }
+
+        const end = match.index + match[0].length;
+        from = Math.max(end, match.index + 1);
+        spans ??= literalSpans(source, options);
+        while (at < spans.length && spans[at][1] <= match.index) {
+            at += 1;
+        }
+        if (at === spans.length || end <= spans[at][0]) {
+            yield match;
+        }
+    }
+}
+
+/**
+ * The slide separators of `source`, as `[start, end)` string offsets: a separator inside a literal span or right
+ * below a `% in-slide-rule` comment is not one.
+ */
+export function slideSeparators(source, separator, options) {
+    const found = [];
+    for (const match of freeMatches(source, separator, options)) {
         const before = source.slice(Math.max(0, match.index - 40), match.index);
         if (/(?:^|\r?\n)% in-slide-rule[ \t]*\r?\n?\r?$/.test(before)) {
             continue;
         }
 
-        found.push([match.index, end]);
+        found.push([match.index, match.index + match[0].length]);
     }
 
     return found;
 }
 
-/** Split on deck separators only when their source span is outside code fences. */
+/** Split on deck separators only when their source span is outside code fences, comments and metadata. */
 export function splitSlidesSource(source, separator) {
-    const chunks = [];
-    let start = 0;
-    for (const [index, end] of slideSeparators(source, separator)) {
-        chunks.push(source.slice(start, index));
-        start = end;
+    return splitAt(source, slideSeparators(source, separator));
+}
+
+/** The parts of `source` around `[start, end)` cuts. */
+function splitAt(source, cuts) {
+    const parts = [];
+    let from = 0;
+    for (const [start, end] of cuts) {
+        parts.push(source.slice(from, start));
+        from = end;
     }
 
-    chunks.push(source.slice(start));
+    parts.push(source.slice(from));
 
-    return chunks;
+    return parts;
+}
+
+/** The vertical slides of one horizontal chunk. */
+export function verticalSlides(chunk, config) {
+    return splitSlidesSource(chunk, config.verticalSeparator);
 }
 
 export function stripInSlideRuleMarkers(source) {
@@ -152,30 +280,22 @@ export function stripInSlideRuleMarkers(source) {
     return output.join('\n');
 }
 
-function directive(pattern) {
-    return new RegExp(pattern, 'm');
-}
-
 function takeDirective(source, pattern) {
-    const match = source.match(directive(pattern));
+    const [match] = freeMatches(source, pattern);
     if (!match) {
-        return { value: '', rest: source };
+        return { present: false, value: '', rest: source };
     }
 
     return {
-        value: match[1].trim(),
-        rest: source.replace(directive(pattern), ''),
+        present: true,
+        value: (match[1] ?? '').trim(),
+        rest: source.slice(0, match.index) + source.slice(match.index + match[0].length),
     };
 }
 
-function takeFlag(source, pattern) {
-    const expression = directive(pattern);
-
-    if (!expression.test(source)) {
-        return { present: false, rest: source };
-    }
-
-    return { present: true, rest: source.replace(expression, '') };
+/** `text` without blank lines around it. The indentation of its first line stays: it decides what is in a list. */
+function withoutBlankEnds(text) {
+    return text.trimEnd().replace(/^(?:\uFEFF|[ \t]*\r?\n)+/, '');
 }
 
 /**
@@ -188,19 +308,16 @@ export function parseSlide(source, options = {}) {
 
     const withClass = takeDirective(source, config.classDirective);
     const withAttr = takeDirective(withClass.rest, config.attrDirective);
-    const withFragments = takeFlag(withAttr.rest, config.fragmentDirective);
-    const withAnimate = takeFlag(withFragments.rest, config.animateDirective);
-    const tocMatch = withAnimate.rest.match(new RegExp(config.tocDirective, 'm'));
-    const withToc = {
-        present: Boolean(tocMatch),
-        mode: tocMatch?.[1] || 'slides',
-        rest: tocMatch
-            ? withAnimate.rest.replace(new RegExp(config.tocDirective, 'm'), '')
-            : withAnimate.rest,
-    };
+    const withFragments = takeDirective(withAttr.rest, config.fragmentDirective);
+    const withAnimate = takeDirective(withFragments.rest, config.animateDirective);
+    const withToc = takeDirective(withAnimate.rest, config.tocDirective);
     const withMinutes = takeDirective(withToc.rest, config.minutesDirective);
 
-    const [body, ...noteParts] = withMinutes.rest.split(directive(config.notesDirective));
+    const notesCuts = Array.from(
+        freeMatches(withMinutes.rest, config.notesDirective),
+        (match) => [match.index, match.index + match[0].length],
+    );
+    const [body, ...noteParts] = splitAt(withMinutes.rest, notesCuts);
 
     return {
         className: withClass.value,
@@ -208,10 +325,10 @@ export function parseSlide(source, options = {}) {
         animateLists: withFragments.present,
         autoAnimate: withAnimate.present,
         toc: withToc.present,
-        tocMode: withToc.mode,
+        tocMode: withToc.value || 'slides',
         minutes: withMinutes.value ? Number(withMinutes.value) : 0,
-        body: body.trim(),
-        notes: noteParts.join('\n').trim(),
+        body: withoutBlankEnds(body),
+        notes: withoutBlankEnds(noteParts.join('\n')),
     };
 }
 
@@ -268,7 +385,7 @@ export function renderSlide(source, render, options = {}) {
 
     const clean = (text) => {
         // The import marker only guides slide splitting; it is not deck content.
-        let html = unwrapSections(render(stripInSlideRuleMarkers(text)));
+        let html = unwrapSections(render(stripInSlideRuleMarkers(attachFootnotes(text, config.definitions))));
 
         if (config.moveCodeAttributes !== false) {
             html = moveCodeAttributes(html);
@@ -335,12 +452,94 @@ export function withRevealedSpoilers(sectionHtml) {
  */
 export function splitAtHeading(source, level) {
     // Carve 0.2 writes headings with `=` (C2-W-035); `#` is still read.
-    const marker = new RegExp(`^(?=(?:#{${level}}|={${level}})\\s)`, 'm');
+    // Attribute lines right above belong to the heading.
+    const heading = `^(?=(?:#{${level}}|={${level}})\\s)`;
+    const cuts = Array.from(freeMatches(source, heading), ({ index }) => {
+        const start = attributesAbove(source, index);
 
-    return source
-        .split(marker)
+        return [start, start];
+    });
+
+    return splitAt(source, cuts)
         .map((chunk) => chunk.trim())
         .filter(Boolean);
+}
+
+/** Where the attribute lines directly above the line at `index` start; `index` itself without one. */
+function attributesAbove(source, index) {
+    let start = index;
+
+    while (start > 0) {
+        const above = previousLine(source, start);
+
+        if (!/^\{[^{}%][^\n]*\}[ \t]*\r?\n$/.test(source.slice(above, start))) {
+            break;
+        }
+
+        start = above;
+    }
+
+    return start;
+}
+
+// Names Carve accepts. One with an escaped `]` or a comment in it is left to the slide that holds it.
+const NAME = '\\[\\^(?![^\\]\\n]*[ \\t]%%)((?:\\\\[^\\]\\n]|[^[\\]\\\\\\n])+)\\]';
+export const REFERENCE = new RegExp(NAME, 'g');
+const DEFINITION = new RegExp(`^${NAME}:[ \\t]+(?=\\S)`);
+// What starts a block below a line of text. A `%%` line is a deck directive first, so it ends a definition too.
+const BLOCK = new RegExp([
+    '`{3,}(?!.*`)', '%%', ':::', '\\*{3,}$',
+    '\\|.*\\|[ \\t]*(?:\\{[^{}]*\\})?[ \\t]*(?:%%.*)?$',
+    '\\[\\^[^\\]]+\\]:[ \\t]', '\\*\\[[^\\]]+\\]:', '\\[[^\\]]+\\]:[ \\t]+\\S+(?:[ \\t]+(?:"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|\\{[^{}]*\\}))*$',
+].map((block) => `^${block}`).join('|'));
+const LIST_ITEM = /^(?:[-*+.]|(?:\d+|[A-Za-z])[.)]) /;
+const NOTES = /^[ \t]*%%[ \t]*notes$/;
+
+/** The offset after the definition that starts at `start`: its text and its indented continuation. */
+function definitionEnd(source, start, spans, span) {
+    let end = start;
+    let blank = false;
+    // Whether the line above is text that an unindented line carries on, and the column of the list item around it.
+    let text = false;
+    let list = null;
+
+    for (let from = start, next; from < source.length; from = next) {
+        next = source.indexOf('\n', from) + 1 || source.length;
+        const line = source.slice(from, next).trimEnd();
+
+        while (span < spans.length && spans[span][1] <= from) {
+            span += 1;
+        }
+
+        const literal = span < spans.length && spans[span][0] < from + line.length;
+
+        if (!line) {
+            blank = true;
+            continue;
+        }
+
+        const inside = literal && spans[span][0] < from;
+        const lazy = !blank && text && !BLOCK.test(line) && !(list !== null && LIST_ITEM.test(line));
+
+        if (from > start && !inside && (NOTES.test(line) || !(lazy || /^[ \t]/.test(line)))) {
+            break;
+        }
+
+        const content = from === start ? line.replace(DEFINITION, '') : line.trimStart();
+        const indent = from === start ? 0 : indentOf(line);
+
+        if (LIST_ITEM.test(content) && (from === start || indent > 0 || !text)) {
+            list = indent;
+        } else if (blank && list !== null && indent <= list) {
+            list = null;
+        }
+
+        text = !literal && !BLOCK.test(content) && (text || !/^(?:=+ |\{[^{}]*\}$)/.test(content));
+        blank = false;
+        end = next;
+    }
+
+    return end;
 }
 
 /**
@@ -349,40 +548,69 @@ export function splitAtHeading(source, level) {
  * on slide three would look for a definition that now lives on slide twelve.
  *
  * Both halves are collected here and handed to whichever slide refers to them.
+ * The first definition of a name wins (C2-B-085), across calls sharing `definitions`.
  */
-export function extractFootnotes(source) {
-    const definitions = new Map();
-    const pattern = /^\[\^([^\]]+)\]:[ \t]*([\s\S]*?)(?=\n{2,}(?!\s)|\n*$)/gm;
-    const body = source.replace(pattern, (match, id, text) => {
-        definitions.set(id, `[^${id}]: ${text.trim()}`);
+export function extractFootnotes(source, definitions = new Map()) {
+    const cuts = [];
+    let end = 0;
+    let spans = null;
+    let span = 0;
 
-        return '';
-    });
+    for (const match of freeMatches(source, DEFINITION)) {
+        if (match.index < end) {
+            continue;
+        }
 
-    return { body, definitions };
+        spans ??= literalSpans(source);
+        while (span < spans.length && spans[span][1] <= match.index) {
+            span += 1;
+        }
+        end = definitionEnd(source, match.index, spans, span);
+        cuts.push([match.index, end]);
+
+        if (!definitions.has(match[1])) {
+            definitions.set(match[1], source.slice(match.index, end).trimEnd());
+        }
+    }
+
+    return { body: cuts.length ? splitAt(source, cuts).join('') : source, definitions };
 }
 
-export function attachFootnotes(chunk, definitions) {
-    if (!definitions.size) {
+const withoutBlocks = (text) => splitAt(text, literalSpans(text)).join('\n');
+
+/** The names of the definitions `text` refers to, also through another one. */
+export function footnotesOf(text, definitions) {
+    const referenced = (part) => (part.includes('[^')
+        ? Array.from(withoutBlocks(part).matchAll(REFERENCE), (match) => match[1]).filter((id) => definitions.has(id))
+        : []);
+    const needed = new Set(definitions.size ? referenced(text) : []);
+
+    for (const id of needed) {
+        referenced(definitions.get(id)).forEach((nested) => needed.add(nested));
+    }
+
+    return needed;
+}
+
+export function attachFootnotes(chunk, definitions = new Map()) {
+    const needed = footnotesOf(chunk, definitions);
+
+    if (!needed.size) {
         return chunk;
     }
 
-    const used = [...chunk.matchAll(/\[\^([^\]]+)\]/g)].map((match) => match[1]);
-    const needed = [...new Set(used)].filter((id) => definitions.has(id));
-
-    if (!needed.length) {
-        return chunk;
-    }
-
-    return `${chunk.trimEnd()}\n\n${needed.map((id) => definitions.get(id)).join('\n\n')}\n`;
+    return `${chunk.trimEnd()}\n\n${[...needed].map((id) => definitions.get(id)).join('\n\n')}\n`;
 }
 
 /**
  * The first heading of a slide, which is what an agenda lists.
  */
 export function headingOf(source, options = {}) {
-    const slide = parseSlide(source, options);
-    const match = slide.body.match(/^(?:#{1,3}|={1,3})\s+(.+)$/m);
+    return firstHeading(parseSlide(source, options));
+}
+
+function firstHeading(slide) {
+    const [match] = freeMatches(slide.body, /(?:^|(?<![\s\S])[ \t]+)(?:#{1,3}|={1,3})\s+(.+)$/);
 
     return match ? match[1].trim() : '';
 }
@@ -395,13 +623,12 @@ export function deckMinutes(source, options = {}) {
     source = splitFrontmatter(source).source;
     const config = { ...DEFAULTS, ...options, separator: deckSeparator(options) };
     const slides = splitSlidesSource(source, config.separator)
-        .flatMap((chunk) => chunk.split(new RegExp(config.verticalSeparator, 'm')))
+        .flatMap((chunk) => verticalSlides(chunk, config))
         .filter((chunk) => chunk.trim());
 
-    const perSlide = slides.map((chunk) => ({
-        heading: headingOf(chunk, config),
-        minutes: parseSlide(chunk, config).minutes,
-    }));
+    const perSlide = slides
+        .map((chunk) => parseSlide(chunk, config))
+        .map((slide) => ({ heading: firstHeading(slide), minutes: slide.minutes }));
 
     return {
         slides: perSlide,
@@ -429,8 +656,9 @@ function agendaSlides(chunk, chunks, config) {
     const entries = chunks
         .filter((other) => other !== chunk)
         .map((other) => {
-            const heading = headingOf(other, config);
-            const minutes = parseSlide(other, config).minutes;
+            const parsed = parseSlide(other, config);
+            const heading = firstHeading(parsed);
+            const { minutes } = parsed;
 
             if (!heading) {
                 return '';
@@ -530,7 +758,7 @@ export function chapterTitles(chunks) {
     let current = '';
 
     chunks.forEach((chunk, index) => {
-        const match = chunk.match(/^%%\s*chapter:\s*(.+)$/m);
+        const [match] = freeMatches(chunk, /^%%\s*chapter:\s*(.+)$/);
 
         if (match) {
             current = match[1].trim();
@@ -545,33 +773,36 @@ export function chapterTitles(chunks) {
 export function renderDeck(source, render, options = {}) {
     source = splitFrontmatter(source).source;
     const config = { ...DEFAULTS, ...options, separator: deckSeparator(options) };
-    const { body, definitions } = config.footnotes === false
-        ? { body: source, definitions: new Map() }
-        : extractFootnotes(source);
+    const definitions = new Map();
     const chunks = config.splitAtHeading
-        ? splitAtHeading(body, config.splitAtHeading)
-        : splitSlidesSource(body, config.separator);
-    const vertical = new RegExp(config.verticalSeparator, 'm');
+        ? splitAtHeading(source, config.splitAtHeading)
+        : splitSlidesSource(source, config.separator);
+    const stacks = chunks
+        .map((chunk) => verticalSlides(chunk, config)
+            .map((part) => (config.footnotes === false ? part : extractFootnotes(part, definitions).body))
+            .filter((part) => part.trim()))
+        .filter((stack) => stack.length);
+    const parts = stacks.flat();
+    config.definitions = definitions;
 
-    return chunks
-        .flatMap((chunk) => (parseSlide(chunk, config).toc ? agendaSlides(chunk, chunks, config) : [chunk]))
-        .map((chunk) => attachFootnotes(chunk, definitions))
-        .map((chunk) => {
-            const stack = chunk.split(vertical).filter((part) => part.trim());
+    const withAgenda = (part) => (takeDirective(part, config.tocDirective).present
+        ? agendaSlides(part, parts, config)
+        : [part]);
 
+    return stacks
+        // The pages of an agenda that stands alone stay side by side; in a stack they stay in it.
+        .flatMap((stack) => (stack.length > 1
+            ? [stack.flatMap(withAgenda)]
+            : withAgenda(stack[0]).map((page) => [page])))
+        .map((stack) => {
             if (stack.length > 1) {
                 const inner = stack.map((part) => renderSlide(part, render, config)).join('\n');
 
                 return `<section>\n${inner}\n</section>`;
             }
 
-            if (!stack.length) {
-                return '';
-            }
-
             const slide = renderSlide(stack[0], render, config);
 
             return config.revealSpoilers ? withRevealedSpoilers(slide) : slide;
-        })
-        .filter(Boolean);
+        });
 }
