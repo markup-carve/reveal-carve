@@ -295,7 +295,7 @@ function takeDirective(source, pattern) {
 
 /** `text` without blank lines around it. The indentation of its first line stays: it decides what is in a list. */
 function withoutBlankEnds(text) {
-    return text.trimEnd().replace(/^\uFEFF?(?:[ \t]*\r?\n)*/, '');
+    return text.trimEnd().replace(/^(?:\uFEFF|[ \t]*\r?\n)+/, '');
 }
 
 /**
@@ -482,8 +482,8 @@ function attributesAbove(source, index) {
     return start;
 }
 
-// The names the engine accepts: a bracket or a final backslash only escaped.
-const NAME = '\\[\\^((?:\\\\.|[^[\\]\\\\\\n])+)\\]';
+// Names Carve accepts. One with an escaped `]` or a comment in it is left to the slide that holds it.
+const NAME = '\\[\\^(?![^\\]\\n]*[ \\t]%%)((?:\\\\[^\\]\\n]|[^[\\]\\\\\\n])+)\\]';
 export const REFERENCE = new RegExp(NAME, 'g');
 const DEFINITION = new RegExp(`^${NAME}:[ \\t]+(?=\\S)`);
 // What starts a block below a line of text. A `%%` line is a deck directive first, so it ends a definition too.

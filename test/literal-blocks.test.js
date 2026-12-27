@@ -213,13 +213,21 @@ test('a handout without notes tells a reference from code and comments', async (
     );
 
     assert.match(
-        buildHandout('A[^b\\[c]\n\n[^b\\[c]: see [^d\\]]\n\n[^d\\]]: detail', toMarkdown, { notes: false }),
+        buildHandout('A[^b\\[c]\n\n[^b\\[c]: see [^d]\n\n[^d]: detail', toMarkdown, { notes: false }),
         /^A\[\^[\s\S]*detail/,
     );
-    assert.doesNotMatch(
-        buildHandout('A [^b[c]\n\n%% notes\nHidden\n\n[^b[c]: private', toMarkdown, { notes: false }),
-        /private/,
+    assert.match(
+        buildHandout('A[^b\\]]\n\n[^b\\]]: detail', toMarkdown, { notes: false }),
+        /^A\[\^[\s\S]*detail/,
     );
+
+    for (const name of ['b[c', 'b %% c', 'b\\]', 'b %% \\]']) {
+        assert.doesNotMatch(
+            buildHandout(`A [^${name}] [^a\\]]\n\n%% notes\nHidden\n\n[^a\\]]: public\n[^${name}]: private`, toMarkdown, { notes: false }),
+            /private/,
+            name,
+        );
+    }
 
     for (const body of ['See[^p]', '% See [^p]', 'a ` b\n\nSee[^p]\n\nc ` d', '`%% x` See[^p]', 'See[^p](also)', 'See [^q](also [^p])', '`value`%%%\n\n***\n\nSee[^p]', '[x](/url "a %% b") See[^p]']) {
         assert.equal(listed(body), true, body);
@@ -250,6 +258,7 @@ test('an indented first heading or fence still counts', () => {
 
     assert.equal(headingOf('  = Topic\n\nText'), 'Topic');
     assert.equal(headingOf('\uFEFF= Topic'), 'Topic');
+    assert.equal(headingOf('\n\n\uFEFF= Topic'), 'Topic');
     assert.equal(headingOf('\uFEFF\n  = Topic\n\n= Other'), 'Topic');
     assert.equal(headingOf('\u00A0= Text\n\n= Topic'), 'Topic');
     assert.equal(headingOf('  - item\n  %%%\n= Secret\n  %%%\n\n= Real'), 'Real');
