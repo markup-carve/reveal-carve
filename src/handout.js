@@ -8,7 +8,10 @@
 
 import { splitFrontmatter } from './frontmatter-split.js';
 
-import { asListItemText, chapterTitles, DEFAULTS, deckMinutes, deckSeparator, parseSlide, splitSlidesSource, stripInSlideRuleMarkers } from './slice.js';
+import {
+    asListItemText, attachFootnotes, chapterTitles, DEFAULTS, deckMinutes, deckSeparator, extractFootnotes,
+    parseSlide, splitSlidesSource, stripInSlideRuleMarkers, verticalSlides,
+} from './slice.js';
 
 /**
  * @param {string} source Carve source of a whole deck
@@ -22,11 +25,31 @@ export function buildHandout(source, toMarkdown, options = {}) {
     const config = { ...DEFAULTS, ...options, separator: deckSeparator(options) };
     const includeNotes = config.notes !== false;
     const label = config.notesLabel || '**Spoken:**';
-    const vertical = new RegExp(config.verticalSeparator, 'm');
 
     const slides = splitSlidesSource(source, config.separator)
-        .flatMap((chunk) => chunk.split(vertical))
+        .flatMap((chunk) => verticalSlides(chunk, config))
         .filter((chunk) => chunk.trim());
+
+    const definitions = new Map();
+    const bodies = config.footnotes === false
+        ? slides
+        : slides.map((chunk) => extractFootnotes(chunk, definitions).body);
+
+    // The writer escapes a reference without a definition, so each fragment is converted with the
+    // definitions it uses; the document carries them once, at its end.
+    const convert = (text) => {
+        const attached = attachFootnotes(text, definitions);
+        const markdown = toMarkdown(stripInSlideRuleMarkers(attached)).trim();
+
+        if (attached === text) {
+            return markdown;
+        }
+
+        const { body, definitions: written } = extractFootnotes(markdown);
+        const inline = [...written].filter(([id]) => !definitions.has(id)).map(([, note]) => note);
+
+        return [body.trim(), ...inline].join('\n\n');
+    };
 
     // `%% toc` fills a slide in the deck; in a document the same directive has to
     // produce the list itself, or the handout carries an empty Agenda heading.
@@ -59,13 +82,13 @@ export function buildHandout(source, toMarkdown, options = {}) {
 
     const agenda = (index, mode) => (mode === 'chapters' ? chapterAgendaList(index) : slideAgenda(index)).join('\n');
 
-    return slides
+    const pages = bodies
         .map((chunk, index) => {
             const slide = parseSlide(chunk, config);
             const parts = [];
 
             if (slide.body) {
-                parts.push(toMarkdown(stripInSlideRuleMarkers(slide.body)).trim());
+                parts.push(convert(slide.body));
             }
 
             if (slide.toc) {
@@ -77,8 +100,7 @@ export function buildHandout(source, toMarkdown, options = {}) {
             }
 
             if (includeNotes && slide.notes) {
-                const notes = toMarkdown(stripInSlideRuleMarkers(slide.notes))
-                    .trim()
+                const notes = convert(slide.notes)
                     .split('\n')
                     .map((line) => (line ? `> ${line}` : '>'))
                     .join('\n');
@@ -89,6 +111,8 @@ export function buildHandout(source, toMarkdown, options = {}) {
             return parts.join('\n\n');
         })
         .filter(Boolean)
-        .join('\n\n---\n\n')
-        .concat('\n');
+        .join('\n\n---\n\n');
+    const footnotes = definitions.size ? toMarkdown([...definitions.values()].join('\n\n')).trim() : '';
+
+    return `${[pages, footnotes].filter(Boolean).join('\n\n')}\n`;
 }

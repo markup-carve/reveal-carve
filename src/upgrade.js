@@ -12,6 +12,8 @@ import { DEFAULTS, LEGACY_SEPARATOR, slideSeparators } from './slice.js';
 
 const CHECK_ORDER = ['pass', 'explained', 'mismatch'];
 const REGISTERED = ['wikilinks', 'samp'];
+// A tilde run was a code fence in Carve 0.1.
+const LEGACY = { tildes: true };
 
 /**
  * @param {string} source Carve 0.1 deck source
@@ -39,7 +41,7 @@ export function upgradeDeck(source, { upgrade, separator, verticalSeparator, ext
     let at = 0;
 
     const pieces = [];
-    for (const [start, end] of slideSeparators(body, horizontal)) {
+    for (const [start, end] of slideSeparators(body, horizontal, LEGACY)) {
         pieces.push(...verticalPieces(body, at, start, vertical), [start, end, true]);
         at = end;
     }
@@ -84,7 +86,7 @@ function verticalPieces(body, from, to, vertical) {
 
     const pieces = [];
     let at = from;
-    for (const [start, end] of slideSeparators(body.slice(from, to), vertical)) {
+    for (const [start, end] of slideSeparators(body.slice(from, to), vertical, LEGACY)) {
         pieces.push([at, from + start, false], [from + start, from + end, true]);
         at = from + end;
     }
