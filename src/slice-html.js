@@ -337,48 +337,48 @@ export function keepInlineCodeMarkup(html) {
 
 // The ids the engine numbers from one in every render: footnotes, tab groups and code groups.
 const NUMBERED = '(?:fn|fnref)\\d+(?:-\\d+)?|tabs-\\d+(?:-\\d+)?|codegroup-\\d+(?:-tab-\\d+)?';
-const NUMBERED_ID = new RegExp(`\\sid="(${NUMBERED})"`, 'g');
-const NUMBERED_USE = new RegExp(`(\\s(?:(?:id|name|for|aria-(?:labelledby|describedby|controls))="|href="#))(${NUMBERED})"`, 'g');
-const TAG_USING = new RegExp(`<[a-z][^>]*?="#?(?:${NUMBERED})"[^>]*>`, 'g');
-// The same ids, bare or prefixed, where an author writes one: `{#fn1}` or `id="fn1"`.
+// The elements that carry or point at one, and the attributes that do.
+const NUMBERED_TAG = new RegExp(`<(a|li|input|label)\\b[^>]*?"#?(?:${NUMBERED})"[^>]*>`, 'g');
+const NUMBERED_USE = new RegExp(`(\\s(?:(?:id|name|for)="|href="#))(${NUMBERED})"`, 'g');
+// The same ids, bare or prefixed, as an author may write them: `{#fn1}` or `id="fn1"`.
 const AUTHORED_ID = new RegExp(`(?:\\{[^{}\\n]*?#|\\bid=["']?)((?:s\\d+-)?(?:${NUMBERED}))(?![\\w-])`, 'g');
 
-const authoredIds = (source) => Array.from(source.matchAll(AUTHORED_ID), (match) => match[1]);
-
-/** What `uniqueIds` shares between the fragments of a page: its ids, and those its Carve `source` writes itself. */
+/** What `uniqueIds` shares between the fragments of a page: its ids, and those its Carve `source` seems to write. */
 export function pageIds(source, used = []) {
-    return { used: new Set(used), authored: new Set(authoredIds(source)), next: 2 };
+    return { used: new Set([...used, ...Array.from(source.matchAll(AUTHORED_ID), (match) => match[1])]), next: 2 };
 }
 
 /**
  * Keep the engine's numbered ids unique in a page made of many renders. A
- * fragment whose ids are taken gets a prefix on all of them and on what points
- * at them, so its references stay on its own slide.
+ * fragment whose ids are taken gets a prefix on all of them and on the
+ * engine's own references to them. Ids and links of the author stay.
  *
  * @param {string} html
- * @param {{ used: Set<string>, authored: Set<string>, next: number }} ids from `pageIds`
- * @param {string} source the Carve source of `html`
+ * @param {{ used: Set<string>, next: number }} ids from `pageIds`
  */
-export function uniqueIds(html, ids, source) {
-    const authored = new Set(ids.authored.size ? authoredIds(source) : []);
-    // An id quoted in a code sample counts too; that only makes a prefix more likely.
-    const own = new Set(Array.from(html.matchAll(NUMBERED_ID), (match) => match[1]).filter((id) => !authored.has(id)));
+export function uniqueIds(html, ids) {
+    const notes = html.lastIndexOf('role="doc-endnotes"');
+    const generated = (tag, name, offset) => {
+        switch (name) {
+            case 'a': return /\srole="doc-(?:noteref|backlink)"/.test(tag);
+            case 'li': return notes !== -1 && offset > notes;
+            default: return name === 'label' || tag.includes(' type="radio"');
+        }
+    };
+    const own = Array.from(html.matchAll(NUMBERED_TAG))
+        .filter(({ 0: tag, 1: name, index }) => generated(tag, name, index))
+        .flatMap(([tag]) => / id="([^"]+)"/.exec(tag)?.[1] ?? []);
     let prefix = '';
 
-    while ([...own].some((id) => ids.used.has(prefix + id) || ids.authored.has(prefix + id))) {
+    while (own.some((id) => ids.used.has(prefix + id))) {
         prefix = `s${ids.next}-`;
         ids.next += 1;
     }
 
     own.forEach((id) => ids.used.add(prefix + id));
 
-    if (!prefix) {
-        return html;
-    }
-
-    // The radios of a group share its name, which is the start of their ids.
-    const groups = new Set(Array.from(own, (id) => id.replace(/(?:-tab)?-\d+$/, '')));
-
-    return html.replace(TAG_USING, (tag) => tag.replace(NUMBERED_USE, (use, attribute, id) => (
-        own.has(id) || (attribute.startsWith(' name') && groups.has(id)) ? `${attribute}${prefix}${id}"` : use)));
+    return prefix
+        ? html.replace(NUMBERED_TAG, (tag, name, offset) => (
+            generated(tag, name, offset) ? tag.replace(NUMBERED_USE, `$1${prefix}$2"`) : tag))
+        : html;
 }

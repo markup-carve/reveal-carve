@@ -97,6 +97,15 @@ test('an id the author wrote is never taken or renamed', () => {
     assert.equal(page.querySelector('#fnref1').textContent, 'C');
 });
 
+test('a link to an id of the author stays, next to a footnote with the same number', () => {
+    const page = deck('%% attr: id="fn1"\n\nIntro\n\n***\n\nA[^x] [Intro](#fn1)\n\n***\n\n{data-id="fn1"}\nB[^x]\n\n[^x]: [n]{#fn22}');
+    const ids = [...page.querySelectorAll('li[id]')].map((element) => element.id);
+
+    assert.deepEqual(ids, ['s2-fn1', 's3-fn1']);
+    assert.equal([...page.querySelectorAll('a')].find((link) => link.textContent === 'Intro').getAttribute('href'), '#fn1');
+    assert.ok(page.querySelector('#fn22'));
+});
+
 test('a slide body and its notes keep their footnotes apart', () => {
     const page = deck('A[^x]\n\n%% notes\nS[^x]\n\n[^x]: X');
     const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);

@@ -405,7 +405,7 @@ export function renderSlide(source, render, options = {}) {
             html = mapElements(html, config.elements);
         }
 
-        return config.ids ? uniqueIds(html, config.ids, text) : html;
+        return config.ids ? uniqueIds(html, config.ids) : html;
     };
 
     try {
