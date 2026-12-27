@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { parseHTML } from 'linkedom';
+
+import { carveRenderer, extensionSpec, resolveExtensions } from '../src/extensions.js';
+import { animateListItems, moveCodeAttributes, renderDeck } from '../src/slice.js';
+import { convert } from '../src/plugin.js';
+import { carve } from './helpers/engine.js';
+import { fakeDeck, setupDom, teardownDom } from './helpers/dom.js';
+
+const render = carveRenderer(carve, resolveExtensions(extensionSpec(), carve), { sections: false });
+const dom = (html) => parseHTML(`<!DOCTYPE html><html><body>${html}</body></html>`).document;
+const deck = (source, options) => dom(renderDeck(source, render, options).join('\n'));
+const TABS = ':::: tabs\n::: tab "One"\nA\n:::\n::: tab "Two"\nB\n:::\n::::';
+
+test('a diagram label keeps its markup as text', () => {
+    const block = deck('{.mermaid}\n```\ngraph TD\nA["<b>Label</b> &amp; &lt;"]\n```').querySelector('pre.mermaid');
+
+    assert.equal(block.children.length, 0);
+    assert.equal(block.textContent, 'graph TD\nA["<b>Label</b> &amp; &lt;"]');
+});
+
+test('chart JSON survives a closing script tag and a comment opener in a string', () => {
+    const data = { label: '</script>', other: '<!-- <script>' };
+    const html = renderDeck(`{.chart}\n\`\`\`json\n${JSON.stringify(data)}\n\`\`\``, render)[0];
+    const [, json] = /<script type="application\/json">(.*?)<\/script>/s.exec(html);
+
+    assert.deepEqual(JSON.parse(json), data);
+    assert.doesNotMatch(json, /<!--/);
+});
+
+test('list steps leave chart JSON alone', () => {
+    const data = { label: '<ul><li>example</li></ul>' };
+    const html = renderDeck(`%% fragments\n\n{.chart}\n\`\`\`json\n${JSON.stringify(data)}\n\`\`\``, render)[0];
+
+    assert.deepEqual(JSON.parse(/<script type="application\/json">(.*?)<\/script>/s.exec(html)[1]), data);
+});
+
+test('every item of a nested list reveals on its own', () => {
+    const steps = [...deck('%% fragments\n\n- A\n  - B\n- C\n').querySelectorAll('li')];
+
+    assert.deepEqual(steps.map((item) => item.className), ['fragment', 'fragment', 'fragment']);
+});
+
+test('a marked list inside an ordinary one reveals alone', () => {
+    assert.equal(
+        animateListItems('<ul><li>A<ol class="fragments"><li>B</li></ol></li><li>C</li></ul>'),
+        '<ul><li>A<ol><li class="fragment">B</li></ol></li><li>C</li></ul>',
+    );
+    assert.equal(
+        animateListItems('<ul class="fragment"><li>A<ul><li>B</li></ul></li></ul><ul><li>C</li></ul>', { all: true }),
+        '<ul class="fragment"><li>A<ul><li>B</li></ul></li></ul><ul><li class="fragment">C</li></ul>',
+    );
+});
+
+test('only whole attribute names move to the code element', () => {
+    for (const attribute of ['data-id-other="abc"', 'data-trimmed="abc"']) {
+        const html = `<pre ${attribute}><code class="language-js">x</code></pre>`;
+
+        assert.equal(moveCodeAttributes(html), html);
+    }
+
+    const figure = '<figure data-line-numbers-x="1"><pre><code>x</code></pre></figure>';
+    assert.equal(moveCodeAttributes(figure), figure);
+    assert.equal(
+        moveCodeAttributes('<pre data-id-other="a" data-id="b" data-trim><code>x</code></pre>'),
+        '<pre data-id-other="a"><code data-trim data-id="b">x</code></pre>',
+    );
+});
+
+test('footnotes on two slides point at their own notes', () => {
+    const page = deck('A[^x]\n\n***\n\nB[^y]\n\n[^x]: X\n\n[^y]: Y');
+    const refs = [...page.querySelectorAll('[role="doc-noteref"]')];
+
+    assert.deepEqual(refs.map((ref) => page.querySelector(ref.getAttribute('href')).textContent.trim()), ['X↩', 'Y↩']);
+    assert.deepEqual(refs.map((ref) => ref.getAttribute('href')), ['#fn1', '#s2-fn1']);
+    assert.equal(page.querySelector('#s2-fn1 [role="doc-backlink"]').getAttribute('href'), '#s2-fnref1');
+});
+
+test('only what points at a renamed id is renamed', () => {
+    const source = '%% attr: id="fn22"\n\nA[^x]\n\n***\n\nB[^x] [there](#fn22) [file](fn1)\n\n[^x]: X';
+    const page = deck(source);
+
+    assert.ok(page.querySelector('#s2-fn1'));
+    assert.ok(page.querySelector('a[href="#fn22"]'));
+    assert.ok(page.querySelector('a[href="fn1"]'));
+});
+
+test('an id the author wrote is never taken or renamed', () => {
+    const page = deck('{#s2-fn1}\nA[^x]\n\n***\n\nB[^x]\n\n***\n\n{#fnref1}\nC\n\n[^x]: X');
+    const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);
+
+    assert.equal(new Set(ids).size, ids.length);
+    assert.equal(page.querySelector('#s2-fn1').textContent.trim()[0], 'A');
+    assert.equal(page.querySelector('#fnref1').textContent, 'C');
+});
+
+test('a link to an id of the author stays, next to a footnote with the same number', () => {
+    const page = deck('%% attr: id="fn1"\n\nIntro\n\n***\n\nA[^x] [Intro](#fn1)\n\n***\n\n{data-id="fn1"}\nB[^x]\n\n[^x]: [n]{#fn22}');
+    const ids = [...page.querySelectorAll('li[id]')].map((element) => element.id);
+
+    assert.deepEqual(ids, ['s2-fn1', 's3-fn1']);
+    assert.equal([...page.querySelectorAll('a')].find((link) => link.textContent === 'Intro').getAttribute('href'), '#fn1');
+    assert.ok(page.querySelector('#fn22'));
+});
+
+test('a footnote after a heading that reads like its id gets another one', () => {
+    const page = deck('= fn1\n\n***\n\n= s2 fn1\n\n***\n\nB[^x]\n\n[^x]: X');
+    const [ref] = page.querySelectorAll('[role="doc-noteref"]');
+
+    assert.equal(page.querySelector('#fn1').localName, 'h1');
+    assert.equal(page.querySelectorAll(ref.getAttribute('href')).length, 1);
+    assert.equal(page.querySelector(ref.getAttribute('href')).localName, 'li');
+});
+
+test('only the notes the engine lists at the end are renamed', () => {
+    const own = '::: {role="doc-endnotes"}\nMine\n:::\n\n-{#fn22} Item\n\n[Jump](#fn22)';
+    const page = deck(`A[^x]\n\n***\n\n${own}\n\nB[^x]\n\n***\n\nC[^x]\n\n[^x]: \`role="doc-endnotes"\``);
+    const refs = [...page.querySelectorAll('[role="doc-noteref"]')];
+
+    assert.ok(page.querySelector('#fn22'));
+    assert.deepEqual(refs.map((ref) => page.querySelector(ref.getAttribute('href')).localName), ['li', 'li', 'li']);
+    assert.equal(new Set(refs.map((ref) => ref.getAttribute('href'))).size, 3);
+});
+
+test('an item of an aside with the role of endnotes keeps its id', () => {
+    const page = deck('::: {.wide role="doc-endnotes"}\nMine\n:::\n\n-{#fn22} Item\n\n[Jump](#fn22)', { elements: { wide: 'aside' } });
+
+    assert.ok(page.querySelector('#fn22'));
+});
+
+test('attributes on lines of their own are renamed too', () => {
+    const lines = (text) => render(text).replace(/ (id|href|role)=/g, '\n$1=');
+    const page = dom(renderDeck('A[^x]\n\n***\n\nB[^x]\n\n[^x]: X', lines).join('\n'));
+    const ids = [...page.querySelectorAll('li[id]')].map((element) => element.id);
+
+    assert.deepEqual(ids, ['fn1', 's2-fn1']);
+});
+
+test('a radio button of the author keeps its id', () => {
+    const radio = '<input\ntype="radio" name="poll" id="fn1"><label for="fn1">Yes</label><a href="#fn1">Vote</a>';
+    const page = dom(renderDeck('A {data-id="fn1"}', () => radio).join('\n'));
+
+    assert.ok(page.querySelector('input#fn1'));
+    assert.ok(page.querySelector('label[for="fn1"]'));
+});
+
+test('a slide body and its notes keep their footnotes apart', () => {
+    const page = deck('A[^x]\n\n%% notes\nS[^x]\n\n[^x]: X');
+    const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);
+
+    assert.equal(new Set(ids).size, ids.length);
+});
+
+test('tab and code groups on two slides switch independently', () => {
+    const group = ':::: code-group\n```js [a]\nx\n```\n```php [b]\ny\n```\n::::';
+    const page = deck([TABS, TABS, group, group, 'Plain `<a id="tabs-1-0">`'].join('\n\n***\n\n'));
+    const radios = [...page.querySelectorAll('input[type="radio"]')];
+
+    assert.equal(new Set(radios.map((radio) => radio.id)).size, 8);
+    assert.equal(new Set(radios.map((radio) => radio.getAttribute('name'))).size, 4);
+    assert.ok(radios.every((radio) => page.querySelector(`label[for="${radio.id}"]`)));
+    assert.match(page.querySelector('p > code').textContent, /^<a id="tabs-1-0">$/);
+});
+
+test('sections converted in the browser share one set of ids', async () => {
+    const section = `<section data-carve><textarea data-template>${TABS}</textarea></section>`;
+    const { document } = setupDom(section + section);
+
+    try {
+        await convert(fakeDeck(document, { carve: { carve } }));
+        assert.equal(new Set([...document.querySelectorAll('input')].map((radio) => radio.id)).size, 4);
+    } finally {
+        teardownDom();
+    }
+});
+
+test('a tab group with a class of its own keeps the theme classes', () => {
+    const page = deck(`{.wide}\n${TABS}`);
+
+    assert.equal(page.querySelectorAll('.tabs.wide > .tabs-radio').length, 2);
+    assert.equal(page.querySelectorAll('.tabs-label').length, 2);
+    assert.equal(page.querySelectorAll('.tabs-panel').length, 2);
+});
+
+test('the theme pairs up to twenty tabs with their panels', () => {
+    const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
+
+    for (const group of ['tabs', 'code-group']) {
+        for (let at = 1; at <= 20; at += 1) {
+            assert.ok(css.includes(`.${group}:has(> .${group}-radio:nth-of-type(${at}):checked) > .${group}-panel:nth-of-type(${at})`));
+        }
+    }
+});
