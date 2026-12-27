@@ -45,43 +45,108 @@ export function hasLegacyDashBoundary(source, options = {}) {
         .some(([start, end]) => /\r?\n---\r?\n/.test(source.slice(start, end)));
 }
 
-// A fence, also on the line of a list item or a definition, or a typed metadata block (C2-B-164).
-const OPENER = /^[ \t]*(?:(?:[-*+:]|\d+[.)]|\[\^[^\]\n]+\]:)[ \t]+)*(`{3,}|%{3,}|~{3,})(.*)$|^(--- ?[A-Za-z0-9]+)[ \t]*$/gm;
-
+// The marker of a list item, a definition or a footnote; the content below it is indented deeper than the marker.
+const CONTAINER = /(?:(?:[-*+.]|(?:\d+|[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)]) +(?:\[[^\]\n]\] +)?|(?::|\[\^[^\]\n]+\]:) +)/y;
+const FENCE = /(`{3,}(?!.*`)|%{3,}|~{3,}).*/y;
+// C2-B-164: three hyphens and one format word, glued or after one space.
+const METADATA_OPENER = /^--- ?[A-Za-z0-9]+[ \t]*$/;
 const MARK = /`{3}|%{3}|~{3}|^---/m;
 
 /**
  * The literal spans of `source`, as `[start, end)` string offsets: code fences, `%%%` comments and metadata
- * blocks, delimiters included. A tilde run opens a fence only in Carve 0.1.
+ * blocks, delimiters included. A span ends with its closer or with the container it is in. A tilde run opens a
+ * fence only in Carve 0.1.
  */
 function literalSpans(source, { tildes = false } = {}) {
     const spans = [];
-    let at = source.search(MARK) === -1 ? source.length : 0;
 
-    for (;;) {
-        OPENER.lastIndex = at;
-        const match = OPENER.exec(source);
+    if (!MARK.test(source)) {
+        return spans;
+    }
 
-        if (!match) {
-            return spans;
-        }
+    // The columns of the container markers around the current line.
+    const columns = [];
+    let open = null;
+    let previous = '';
+    let textEnd = 0;
+    // Whether the line above is paragraph text: no list starts right below it, and text there stays in its container.
+    let text = false;
 
-        const [line, mark, info, metadata] = match;
-        at = match.index + line.length;
+    for (let at = 0, next; at < source.length; at = next) {
+        next = source.indexOf('\n', at) + 1 || source.length;
+        const line = source.slice(at, next).trimEnd();
+        const before = previous;
+        previous = line;
 
-        if (metadata
-            // C2-B-232: a typed metadata block after line 1; its `---` closer is no slide separator.
-            ? !/^(?:(?:\{.*\})?[ \t]*\r?\n)?$/.test(source.slice(previousLine(source, match.index), match.index))
-            : (mark[0] === '`' && info.includes('`')) || (mark[0] === '~' && !tildes)) {
+        if (!line) {
+            text = false;
             continue;
         }
 
-        const closer = metadata ? /^---[ \t]*$/gm : new RegExp(`^[ \\t]*${mark[0]}{${mark.length},}[ \\t]*$`, 'gm');
-        closer.lastIndex = at;
-        const start = metadata ? match.index : at - info.length - mark.length;
-        at = closer.test(source) ? closer.lastIndex : source.length;
-        spans.push([start, at]);
+        let column = line.search(/\S/);
+        const nested = columns.length > 0;
+
+        // A comment also ends at an unindented closer; other content ends with its container.
+        if (!(open?.comment && open.closer.test(line))
+            && !(text && !BLOCK.test(line) && !(nested && LIST_ITEM.test(line.slice(column))))) {
+            while (columns.length && column <= columns.at(-1)) {
+                columns.pop();
+            }
+        }
+
+        if (open && columns.length < open.depth) {
+            spans.push([open.start, textEnd]);
+            open = null;
+        }
+
+        textEnd = at + line.length;
+
+        if (open) {
+            if (open.closer.test(line)) {
+                spans.push([open.start, textEnd]);
+                open = null;
+            }
+
+            continue;
+        }
+
+        // C2-B-232: a typed metadata block after line 1; its `---` closer is no slide separator.
+        if (METADATA_OPENER.test(line) && (!before || /^\{.*\}$/.test(before))) {
+            open = { start: at, depth: 0, closer: /^---$/ };
+            text = false;
+            continue;
+        }
+
+        for (let marker; (nested || !text) && (marker = matchAt(CONTAINER, line, column)); column += marker[0].length) {
+            columns.push(column);
+        }
+
+        const content = line.slice(column);
+        const mark = matchAt(FENCE, content, 0)?.[1];
+        text = !BLOCK.test(content) && (text || !/^(?:=+ |\{[^{}]*\}$|(?:> ?)+(?:`{3}|%{3}|$))/.test(content));
+
+        if (mark && (mark[0] !== '~' || tildes)) {
+            text = false;
+            open = {
+                start: at + column,
+                depth: columns.length,
+                comment: mark[0] === '%',
+                closer: new RegExp(`^[ \\t]*${mark[0]}{${mark.length},}$`),
+            };
+        }
     }
+
+    if (open) {
+        spans.push([open.start, source.length]);
+    }
+
+    return spans;
+}
+
+function matchAt(sticky, text, index) {
+    sticky.lastIndex = index;
+
+    return sticky.exec(text);
 }
 
 /** Where the line above the one at `index` starts. */
@@ -397,29 +462,46 @@ function attributesAbove(source, index) {
 }
 
 const DEFINITION = /^\[\^([^\]\n]+)\]:[ \t]+(?=\S)/;
-// What ends the unindented text of a definition without a blank line; the notes directive may be indented.
-const ENDS_DEFINITION = /^(?:`{3}|%%|:::|\*\*\*|\||\[\^[^\]]+\]:|[ \t]+%%[ \t]*notes[ \t]*$)/;
+// What starts a block below a line of text. A `%%` line is a deck directive first, so it ends a definition too.
+const BLOCK = /^(?:`{3,}(?!.*`)|%%|:::|\*{3,}$|\|.*\|(?:\{[^{}]*\})?$|\*?\[[^\]]+\]:[ \t])/;
+const LIST_ITEM = /^(?:[-*+.]|(?:\d+|[A-Za-z])[.)]) /;
+const NOTES = /^[ \t]*%%[ \t]*notes$/;
 
 /** The offset after the definition that starts at `start`: its text and its indented continuation. */
-function definitionEnd(source, start) {
-    const nextLine = (from) => source.indexOf('\n', from) + 1 || source.length;
-    let end = nextLine(start);
+function definitionEnd(source, start, spans, span) {
+    let end = start;
     let blank = false;
+    // Whether the line above is text that an unindented line carries on, and whether a list is open.
+    let text = false;
+    let list = false;
 
-    for (let from = end; from < source.length;) {
-        const next = nextLine(from);
+    for (let from = start, next; from < source.length; from = next) {
+        next = source.indexOf('\n', from) + 1 || source.length;
         const line = source.slice(from, next).trimEnd();
+
+        while (span < spans.length && spans[span][1] <= from) {
+            span += 1;
+        }
+
+        const literal = span < spans.length && spans[span][0] < from + line.length;
 
         if (!line) {
             blank = true;
-        } else if (ENDS_DEFINITION.test(line) || (blank && !/^[ \t]/.test(line))) {
-            break;
-        } else {
-            blank = false;
-            end = next;
+            continue;
         }
 
-        from = next;
+        const inside = literal && spans[span][0] < from;
+        const lazy = !blank && text && !BLOCK.test(line) && !(list && LIST_ITEM.test(line));
+
+        if (from > start && !inside && (NOTES.test(line) || !(lazy || /^[ \t]/.test(line)))) {
+            break;
+        }
+
+        const content = from === start ? line.replace(DEFINITION, '') : line.trimStart();
+        list ||= LIST_ITEM.test(content);
+        text = !literal && !BLOCK.test(content) && (text || !/^(?:=+ |\{[^{}]*\}$)/.test(content));
+        blank = false;
+        end = next;
     }
 
     return end;
@@ -436,13 +518,19 @@ function definitionEnd(source, start) {
 export function extractFootnotes(source, definitions = new Map()) {
     const cuts = [];
     let end = 0;
+    let spans = null;
+    let span = 0;
 
     for (const match of freeMatches(source, DEFINITION)) {
         if (match.index < end) {
             continue;
         }
 
-        end = definitionEnd(source, match.index);
+        spans ??= literalSpans(source);
+        while (span < spans.length && spans[span][1] <= match.index) {
+            span += 1;
+        }
+        end = definitionEnd(source, match.index, spans, span);
         cuts.push([match.index, end]);
 
         if (!definitions.has(match[1])) {
@@ -453,18 +541,21 @@ export function extractFootnotes(source, definitions = new Map()) {
     return { body: cuts.length ? splitAt(source, cuts).join('') : source, definitions };
 }
 
-export function attachFootnotes(chunk, definitions) {
-    if (!definitions?.size) {
-        return chunk;
-    }
-
-    const referenced = (text) => Array.from(text.matchAll(/\[\^([^\]]+)\]/g), (match) => match[1])
+/** The names of the definitions `text` refers to, also through another definition. */
+export function footnotesOf(text, definitions) {
+    const referenced = (part) => Array.from(part.matchAll(/\[\^([^\]]+)\]/g), (match) => match[1])
         .filter((id) => definitions.has(id));
-    const needed = new Set(referenced(chunk));
+    const needed = new Set(definitions.size ? referenced(text) : []);
 
     for (const id of needed) {
         referenced(definitions.get(id)).forEach((nested) => needed.add(nested));
     }
+
+    return needed;
+}
+
+export function attachFootnotes(chunk, definitions = new Map()) {
+    const needed = footnotesOf(chunk, definitions);
 
     if (!needed.size) {
         return chunk;

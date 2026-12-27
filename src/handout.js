@@ -10,7 +10,7 @@ import { splitFrontmatter } from './frontmatter-split.js';
 
 import {
     asListItemText, attachFootnotes, chapterTitles, DEFAULTS, deckMinutes, deckSeparator, extractFootnotes,
-    parseSlide, splitSlidesSource, stripInSlideRuleMarkers, verticalSlides,
+    footnotesOf, parseSlide, splitSlidesSource, stripInSlideRuleMarkers, verticalSlides,
 } from './slice.js';
 
 /**
@@ -35,20 +35,41 @@ export function buildHandout(source, toMarkdown, options = {}) {
         ? slides
         : slides.map((chunk) => extractFootnotes(chunk, definitions).body);
 
+    // The writer numbers inline footnotes per fragment; in the document their labels must stay apart.
+    const labels = new Set(definitions.keys());
+    const relabel = (markdown, attached) => {
+        const { body, definitions: written } = extractFootnotes(markdown);
+        const renamed = new Map();
+
+        for (const id of written.keys()) {
+            if (!attached.has(id)) {
+                let label = id;
+
+                for (let number = 1; labels.has(label); number += 1) {
+                    label = String(number);
+                }
+
+                labels.add(label);
+                renamed.set(id, label);
+            }
+        }
+
+        // The first alternative keeps code as it is.
+        const rename = (text) => text.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\[\^([^\]]+)\]/g, (match, ticks, id) => (
+            renamed.has(id) ? `[^${renamed.get(id)}]` : match));
+        const inline = [...footnotesOf(body, written)].filter((id) => renamed.has(id)).map((id) => written.get(id));
+
+        return { whole: rename(markdown), fragment: rename([body.trim(), ...inline].join('\n\n')) };
+    };
+
     // The writer escapes a reference without a definition, so each fragment is converted with the
     // definitions it uses; the document carries them once, at its end.
     const convert = (text) => {
-        const attached = attachFootnotes(text, definitions);
-        const markdown = toMarkdown(stripInSlideRuleMarkers(attached)).trim();
+        const markdown = toMarkdown(stripInSlideRuleMarkers(attachFootnotes(text, definitions))).trim();
 
-        if (attached === text) {
-            return markdown;
-        }
-
-        const { body, definitions: written } = extractFootnotes(markdown);
-        const inline = [...written].filter(([id]) => !definitions.has(id)).map(([, note]) => note);
-
-        return [body.trim(), ...inline].join('\n\n');
+        return config.footnotes === false || !markdown.includes('[^')
+            ? markdown
+            : relabel(markdown, footnotesOf(text, definitions)).fragment;
     };
 
     // `%% toc` fills a slide in the deck; in a document the same directive has to
@@ -82,9 +103,9 @@ export function buildHandout(source, toMarkdown, options = {}) {
 
     const agenda = (index, mode) => (mode === 'chapters' ? chapterAgendaList(index) : slideAgenda(index)).join('\n');
 
-    const pages = bodies
-        .map((chunk, index) => {
-            const slide = parseSlide(chunk, config);
+    const parsed = bodies.map((chunk) => parseSlide(chunk, config));
+    const pages = parsed
+        .map((slide, index) => {
             const parts = [];
 
             if (slide.body) {
@@ -112,7 +133,13 @@ export function buildHandout(source, toMarkdown, options = {}) {
         })
         .filter(Boolean)
         .join('\n\n---\n\n');
-    const footnotes = definitions.size ? toMarkdown([...definitions.values()].join('\n\n')).trim() : '';
+    // Without the notes, a definition that no visible slide uses may belong to them.
+    const listed = includeNotes
+        ? new Set(definitions.keys())
+        : footnotesOf(parsed.map((slide) => slide.body).join('\n'), definitions);
+    const footnotes = listed.size
+        ? relabel(toMarkdown([...listed].map((id) => definitions.get(id)).join('\n\n')).trim(), listed).whole
+        : '';
 
     return `${[pages, footnotes].filter(Boolean).join('\n\n')}\n`;
 }

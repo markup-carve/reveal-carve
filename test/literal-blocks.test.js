@@ -5,7 +5,7 @@ import { upgrade } from '@markup-carve/carve/upgrade';
 
 import { buildHandout } from '../src/handout.js';
 import { findMarkdownWriter } from '../src/markdown.js';
-import { deckMinutes, headingOf, renderDeck, splitAtHeading } from '../src/slice.js';
+import { deckMinutes, extractFootnotes, headingOf, renderDeck, splitAtHeading } from '../src/slice.js';
 import { upgradeDeck } from '../src/upgrade.js';
 import { carve } from './helpers/engine.js';
 
@@ -44,6 +44,26 @@ test('a fence nested in a list item hides its content and nothing after it', () 
     assert.equal(deck(`- ${FENCE}js\n  a\n  ${FENCE}\n\n***\n\n= B`).length, 2);
 });
 
+test('a literal block ends with its container, so nothing after it is hidden', () => {
+    const [first, second] = deck('- %%%\n  hidden\n\n***\n\n= B\n\n%% notes\nSpeaker');
+
+    assert.doesNotMatch(first, /hidden/);
+    assert.match(second, /<aside class="notes">\s*<p>Speaker/);
+
+    for (const marker of ['- ', '- [ ] ', '- [!] ', 'a. ', 'iv. ', '1) ', '. ', '- - ', '[^n]: ', '- a\n\n  ']) {
+        for (const closer of ['', `    ${FENCE}\n`]) {
+            const source = `x\n\n${marker}${FENCE}js\n    %% class: x\n${closer}\n***\n\n= B`;
+
+            assert.equal(deck(source).length, 2, source);
+            assert.doesNotMatch(deck(source)[0], /<section class/, source);
+        }
+    }
+});
+
+test('a list marker below paragraph text opens no container, as in the engine', () => {
+    assert.equal(deck(`text\n- ${FENCE}\n  a\n\n***\n\n= B`).length, 2);
+});
+
 test('a backtick run with a backtick in its info is text, as in the engine', () => {
     assert.equal(deck(`${FENCE}a\`b\n\n***\n\n= B`).length, 2);
 });
@@ -79,6 +99,19 @@ test('a definition stops where the engine starts a new block', () => {
         assert.match(html, /<li id="fn1">\s*<p>first<a/, next);
         assert.match(html, /Next/, next);
     }
+});
+
+test('a definition keeps the lines the engine reads as its text', () => {
+    for (const line of ['***important***', '| plain text', '- x']) {
+        assert.equal(extractFootnotes(`[^a]: alpha\n${line}\nmore\n\nAfter`).body.trim(), 'After');
+    }
+});
+
+test('a definition holds a whole nested fence and no text after it', () => {
+    const { body, definitions } = extractFootnotes(`[^a]: alpha\n\n  ${FENCE}\n  %% notes\n  x\n  ${FENCE}\nAfter`);
+
+    assert.equal(body, 'After');
+    assert.equal(definitions.get('a'), `[^a]: alpha\n\n  ${FENCE}\n  %% notes\n  x\n  ${FENCE}`);
 });
 
 test('the first definition of a footnote wins, across slides', () => {
@@ -124,5 +157,24 @@ test('the handout keeps references whose definition is on another slide', async 
     assert.equal(
         buildHandout('A[^a]\n\n%% notes\nSaid[^a]\n\n***\n\nB[^a]^[here]\n\n[^a]: alpha\n  beta\n\n[^z]: unused', toMarkdown),
         'A[^a]\n\n**Spoken:**\n\n> Said[^a]\n\n---\n\nB[^a][^1]\n\n[^1]: here\n\n[^a]: alpha\n    beta\n[^z]: unused\n',
+    );
+});
+
+test('a handout without notes leaves out their footnotes', async () => {
+    const toMarkdown = await findMarkdownWriter(carve);
+    const source = 'Public[^a]\n\n%% notes\nPrivate[^p]\n\n[^p]: secret\n\n[^a]: see [^b]\n\n[^b]: shown';
+    const markdown = buildHandout(source, toMarkdown, { notes: false });
+
+    assert.doesNotMatch(markdown, /secret|Private/);
+    assert.match(markdown, /\[\^b\]: shown/);
+    assert.match(buildHandout(source, toMarkdown), /secret/);
+});
+
+test('inline footnotes get labels of their own in the handout', async () => {
+    const toMarkdown = await findMarkdownWriter(carve);
+
+    assert.equal(
+        buildHandout('A[^a]^[hello] `[^1]`\n\n***\n\nB^[there]\n\n[^a]: alpha\n\n[^1]: note', toMarkdown),
+        'A[^a][^2] `[^1]`\n\n[^2]: hello\n\n---\n\nB[^3]\n\n[^3]: there\n\n[^a]: alpha\n[^1]: note\n',
     );
 });
