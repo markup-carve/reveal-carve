@@ -50,6 +50,15 @@ test('serves the index and injects the reload listener', async () => {
     assert.match(body, /EventSource\('\/__reload'\)/);
 });
 
+test('says that the server runs at the address', async () => {
+    const said = [];
+    const other = serve({ root, port: port + 100, watch: [], log: (message) => said.push(message) });
+
+    await new Promise((done) => other.once('listening', done));
+    other.close();
+    assert.deepEqual(said, [`server running at http://localhost:${port + 100} - watching, Ctrl+C to stop`]);
+});
+
 test('serves a deck source as text, and does not touch it', async () => {
     const response = await get('/deck.crv');
 

@@ -146,7 +146,7 @@ export function serve(options = {}) {
         }
     });
 
-    server.listen(port, () => log(`http://localhost:${port} - watching, Ctrl+C to stop`));
+    server.listen(port, () => log(`server running at http://localhost:${port} - watching, Ctrl+C to stop`));
 
     return server;
 }
