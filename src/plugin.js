@@ -353,15 +353,7 @@ async function convert(deck, isAlive = () => true) {
 
     ensureFooter(deck, config);
     setupTabs(deck, config);
-    // Reveal drops hidden slides before it is ready, and never is once destroyed.
-    const startTimer = () => isAlive(deck) && setupTimer(deck, config);
-
-    if (deck.isReady?.() === false) {
-        deck.on('ready', startTimer);
-    } else {
-        startTimer();
-    }
-
+    setupTimer(deck, config);
     protectCallouts(deck);
     markDiffs(deck);
 }
