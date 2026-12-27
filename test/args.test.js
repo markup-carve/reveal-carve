@@ -9,6 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
 import { absoluteAsset, locateCarveCli, parseArgs, usage, VERBS } from '../src/args.js';
@@ -124,4 +125,21 @@ test('--rules takes a JSON object and refuses anything else', () => {
     assert.throws(() => parseArgs(['check', '--rules', '["plus-attach"]']), /JSON object/);
     assert.throws(() => parseArgs(['check', '--rules', 'plus-attach']), /JSON object/);
     assert.throws(() => parseArgs(['check', '--rules']), /JSON object/);
+});
+
+test('a budget is a number of minutes', () => {
+    assert.equal(parseArgs(['--budget', '0']).options.budget, 0);
+
+    for (const value of ['nonsense', '-1', '', undefined]) {
+        assert.throws(() => parseArgs(['--budget', value]), /--budget takes a number of minutes; got/);
+    }
+});
+
+test('agenda enforces a budget of zero', () => {
+    const cli = new URL('../src/cli.js', import.meta.url).pathname;
+    const deck = new URL('../demo/deck.crv', import.meta.url).pathname;
+    const run = spawnSync(process.execPath, [cli, 'agenda', deck, '--budget', '0'], { encoding: 'utf8' });
+
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /Over budget by \d+ min\./);
 });

@@ -166,3 +166,20 @@ test('a missing region is reported, not dropped silently', () => {
     // C2-N-041: the 0.2 diagnostic of a region the file does not open.
     assert.match(warnings[0], /deck\.crv: Include "partial\.crv" was not expanded: the region rules is not opened in the file/);
 });
+
+test('a separator inside a fence stays code', () => {
+    for (const eol of ['\n', '\r\n']) {
+        for (const [fence, line] of [['```', '---'], ['~~~', '---'], ['```', '--']]) {
+            const markdown = `${fence}yaml\none\n${line}\ntwo\n${fence}\n\n---\n\n## Next\n`.replaceAll('\n', eol);
+            const { source, slides, warnings } = importMarkdownDeck(markdown, { engine: carve });
+
+            assert.equal(source, `\`\`\`yaml\none\n${line}\ntwo\n\`\`\`\n\n***\n\n== Next\n`);
+            assert.equal(slides, 2);
+            assert.deepEqual(warnings, []);
+        }
+    }
+});
+
+test('a fence left open does not swallow the slides after it', () => {
+    assert.equal(importMarkdownDeck('```\ncode\n\n---\n\n## Next\n', { engine: carve }).slides, 2);
+});

@@ -12,7 +12,8 @@
  * which is what watch mode needs.
  */
 
-const DIRECTIVE = /^[ \t]*\{\{\s*[^}\n]+?\s*\}\}[ \t]*$/m;
+// An include may stand on its own line or directly after the markers of a list item, a quote or a definition.
+const DIRECTIVE = /^(?:[ \t]*(?:[>*+:-]|\d*[.)]|\[[ xX]\]|\[\^[^\]\n]+\]:))*[ \t]*\{\{\s*[^}\n]+?\s*\}\}[ \t]*$/m;
 
 export class IncludeError extends Error {}
 
@@ -72,22 +73,23 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
         }
 
         warnings.push(...parsed.diagnostics.filter((d) => /^include-/.test(d.code)));
-        const top = document.children.filter((node) => node.type === 'include' && node.children && node.pos);
+        const top = document.children.filter((node) => node.pos && includesOf(node).length);
         let out = '';
         let at = 0;
 
         for (const node of top) {
             const start = engine.stringOffsetOfByte(text, node.pos.startOffset);
             const end = engine.stringOffsetOfByte(text, node.pos.endOffset);
-            const whole = !node.options || Object.keys(node.options).length === 0;
+            const whole = node.type === 'include' && !node.section && !Object.keys(node.options ?? {}).length;
             let replacement;
 
-            dependencies.push({ id: resolvePath(base, node.file), path: node.path, resolved: true });
-
             if (whole && answered.has(node.file) && depth < limit) {
+                dependencies.push({ id: resolvePath(base, node.file), path: node.path, resolved: true });
                 replacement = expand(answered.get(node.file), node.file, depth + 1).replace(/\n+$/, '');
             } else {
-                replacement = engine.write({ ...document, children: node.children }).replace(/\n+$/, '');
+                dependencies.push(...includesOf(node)
+                    .map(({ file: id, path }) => ({ id: resolvePath(base, id), path, resolved: true })));
+                replacement = engine.write({ ...document, children: resolved([node]) }).replace(/\n+$/, '');
             }
 
             out += text.slice(at, start) + replacement;
@@ -109,6 +111,26 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
     };
 
     return { source: expand(source, relativeTo(base, from), 0), dependencies, warnings };
+}
+
+/** The resolved includes at or below a node, in document order. */
+export function includesOf(node) {
+    const nested = (node.children ?? []).flatMap(includesOf);
+
+    return node.type === 'include' && node.children ? [node, ...nested] : nested;
+}
+
+/** The nodes with every resolved include replaced by its content, less that file's own frontmatter. */
+function resolved(nodes) {
+    return nodes.flatMap((node) => {
+        const children = node.children && resolved(node.children);
+
+        if (node.type === 'include' && children) {
+            return children.filter((child) => child.type !== 'frontmatter');
+        }
+
+        return children ? { ...node, children } : node;
+    });
 }
 
 /** The node an RFC 6901 pointer names. */

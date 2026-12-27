@@ -125,3 +125,18 @@ test('the 0.1 samp and wikilinks extensions reach the upgrade from the command l
     assert.equal(run.status, 0, run.stdout + run.stderr);
     assert.equal(readFileSync(join(dir, 'deck.crv'), 'utf8'), 'See :wiki[Page]\n');
 });
+
+test('upgrade leaves a file included as code alone', () => {
+    const script = "const args = ['--preset', 'x'];\n";
+    const dir = workspace({
+        'deck.crv': '= Deck\n\n{{ src/args.js @code:js }}\n\n- {{ part.crv }}\n',
+        'src/args.js': script,
+        'part.crv': 'Intro\n# Partial\n',
+    });
+    const run = spawnSync(process.execPath, [cli, 'upgrade', join(dir, 'deck.crv'), '--write'], { encoding: 'utf8' });
+
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.doesNotMatch(run.stdout, /args\.js/);
+    assert.equal(readFileSync(join(dir, 'src/args.js'), 'utf8'), script);
+    assert.equal(readFileSync(join(dir, 'part.crv'), 'utf8'), 'Intro\n\n# Partial\n');
+});
