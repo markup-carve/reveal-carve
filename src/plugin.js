@@ -361,15 +361,15 @@ async function convert(deck, isAlive = () => true) {
 const plugin = () => {
     // The current start; a conversion that outlives it changes nothing more.
     let current = null;
-    const during = (start) => () => start !== null && start === current;
 
     return {
         id: 'carve',
 
         init(deck) {
-            current = { deck };
+            const start = { deck };
+            current = start;
 
-            return convert(deck, during(current));
+            return convert(deck, () => start === current);
         },
 
         destroy() {
@@ -381,7 +381,7 @@ const plugin = () => {
 
         // Exposed through Reveal.getPlugin('carve') so slides added later can be
         // converted with the same settings.
-        convert: (deck) => convert(deck, during(current)),
+        convert,
         renderDeck,
     };
 };
