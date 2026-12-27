@@ -248,6 +248,10 @@ export function verticalSlides(chunk, config) {
 }
 
 export function stripInSlideRuleMarkers(source) {
+    if (!source.includes('% in-slide-rule')) {
+        return source;
+    }
+
     const lines = source.split('\n');
     const output = [];
     let open = null;

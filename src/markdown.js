@@ -19,7 +19,8 @@ export class MarkdownWriterUnavailableError extends Error {
 
 /**
  * @param {object} engine The Carve 0.2 module
- * @returns {Promise<((text: string) => string) | null>} a writer, or null while the engine has none
+ * @returns {Promise<(((text: string) => string) & { parse: Function, write: Function }) | null>} a writer, or null
+ *     while the engine has none; `parse` and `write` are its two halves, for a handout that works on the trees
  */
 export async function findMarkdownWriter(engine) {
     if (typeof engine?.createWriterRegistry !== 'function') {
@@ -36,7 +37,14 @@ export async function findMarkdownWriter(engine) {
         }
     }
 
-    return registry.has('markdown') ? (text) => registry.write('markdown', engine.parse(text)).output : null;
+    if (!registry.has('markdown')) {
+        return null;
+    }
+
+    const parse = (text) => engine.parse(text);
+    const write = (document) => registry.write('markdown', document).output;
+
+    return Object.assign((text) => write(parse(text)), { parse, write });
 }
 
 /**
