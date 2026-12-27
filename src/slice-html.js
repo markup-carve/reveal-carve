@@ -366,7 +366,7 @@ export function uniqueIds(html, ids) {
         switch (name) {
             case 'a': return /\srole="doc-(?:noteref|backlink)"/.test(tag);
             case 'li': return notes !== -1 && offset > notes && referred.has(/\sid="([^"]+)"/.exec(tag)?.[1]);
-            default: return name === 'label' || /\stype="radio"/.test(tag);
+            default: return /\s(?:id|for)="(?:tabs|codegroup)-/.test(tag) && (name === 'label' || /\stype="radio"/.test(tag));
         }
     };
     const own = new Set(tags

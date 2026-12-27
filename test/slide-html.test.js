@@ -139,6 +139,14 @@ test('attributes on lines of their own are renamed too', () => {
     assert.deepEqual(ids, ['fn1', 's2-fn1']);
 });
 
+test('a radio button of the author keeps its id', () => {
+    const radio = '<input\ntype="radio" name="poll" id="fn1"><label for="fn1">Yes</label><a href="#fn1">Vote</a>';
+    const page = dom(renderDeck('A {data-id="fn1"}', () => radio).join('\n'));
+
+    assert.ok(page.querySelector('input#fn1'));
+    assert.ok(page.querySelector('label[for="fn1"]'));
+});
+
 test('a slide body and its notes keep their footnotes apart', () => {
     const page = deck('A[^x]\n\n%% notes\nS[^x]\n\n[^x]: X');
     const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);
