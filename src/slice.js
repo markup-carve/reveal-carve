@@ -130,7 +130,7 @@ function literalSpans(source, { tildes = false } = {}) {
         }
 
         const content = line.slice(column);
-        terms = content.startsWith(':: ') || (terms && columns.length > 0);
+        terms = content.startsWith(':: ') || (terms && (columns.length > 0 || content.startsWith('%%')));
         const mark = matchAt(FENCE, content, 0)?.[1];
         text = !BLOCK.test(content) && (text || !/^(?:=+ |\{[^{}]*\}$|(?:> ?)+(?:`{3}|%{3}|$)|:: )/.test(content));
 
@@ -482,7 +482,7 @@ const DEFINITION = /^\[\^([^\]\n]+)\]:[ \t]+(?=\S)/;
 const BLOCK = new RegExp([
     '`{3,}(?!.*`)', '%%', ':::', '\\*{3,}$',
     '\\|.*\\|[ \\t]*(?:\\{[^{}]*\\})?[ \\t]*(?:%%.*)?$',
-    '\\[\\^[^\\]]+\\]:[ \\t]', '\\*\\[[^\\]]+\\]:', '\\[[^\\]]+\\]:[ \\t]+\\S+(?:[ \\t]+(?:"[^"]*"|\'[^\']*\'|\\{[^{}]*\\}))*$',
+    '\\[\\^[^\\]]+\\]:[ \\t]', '\\*\\[[^\\]]+\\]:', '\\[[^\\]]+\\]:[ \\t]+\\S+(?:[ \\t]+(?:"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|\\{[^{}]*\\}))*$',
 ].map((block) => `^${block}`).join('|'));
 const LIST_ITEM = /^(?:[-*+.]|(?:\d+|[A-Za-z])[.)]) /;
 const NOTES = /^[ \t]*%%[ \t]*notes$/;
@@ -568,17 +568,19 @@ export function extractFootnotes(source, definitions = new Map()) {
     return { body: cuts.length ? splitAt(source, cuts).join('') : source, definitions };
 }
 
-/** `text` without its literal blocks, comment lines, code spans and escapes, which hold no reference. */
-function referring(text) {
+// A code span, which ends with its paragraph at the latest, a comment, or an escaped character.
+const NO_REFERENCE = /(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)|(?<!\S)%%.*|\\[\s\S]/g;
+
+/** `text` without what the engine reads as code or a comment, so only real footnote references are left. */
+export function withoutLiterals(text) {
     return splitAt(text, literalSpans(text)).join('\n')
-        .replace(/^[ \t]*%%?[ \t].*$/gm, '')
-        .replace(/\\[\s\S]|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, '');
+        .replace(NO_REFERENCE, (match) => (match[0] === '\\' && match !== '\\[' ? match : ''));
 }
 
 /** The names of the definitions `text` refers to, also through another definition. */
 export function footnotesOf(text, definitions) {
     const referenced = (part) => (part.includes('[^')
-        ? Array.from(referring(part).matchAll(/\[\^([^[\]\n]+)\]/g), (match) => match[1]).filter((id) => definitions.has(id))
+        ? Array.from(part.matchAll(/\[\^([^[\]\n]+)\]/g), (match) => match[1]).filter((id) => definitions.has(id))
         : []);
     const needed = new Set(definitions.size ? referenced(text) : []);
 

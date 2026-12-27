@@ -11,6 +11,7 @@ import { splitFrontmatter } from './frontmatter-split.js';
 import {
     asListItemText, attachFootnotes, chapterTitles, DEFAULTS, deckMinutes, deckSeparator, extractFootnotes,
     footnotesOf, parseSlide, splitSlidesSource, stripInSlideRuleMarkers, verticalSlides,
+    withoutLiterals,
 } from './slice.js';
 
 /**
@@ -114,9 +115,10 @@ export function buildHandout(source, toMarkdown, options = {}) {
         .filter(Boolean)
         .join('\n\n---\n\n');
     // Without the notes, a definition that no visible slide uses may belong to them.
-    const listed = includeNotes
-        ? new Set(definitions.keys())
-        : footnotesOf(parsed.map((slide) => slide.body).join('\n'), definitions);
+    const listed = includeNotes ? new Set(definitions.keys()) : footnotesOf(
+        parsed.map((slide) => withoutLiterals(slide.body)).join('\n'),
+        new Map(Array.from(definitions, ([id, definition]) => [id, withoutLiterals(definition)])),
+    );
     const footnotes = listed.size
         ? toMarkdown([...listed].map((id) => definitions.get(id)).join('\n\n')).trim()
         : '';

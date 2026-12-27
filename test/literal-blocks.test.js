@@ -108,6 +108,8 @@ test('a definition stops where the engine starts a new block', () => {
 });
 
 test('a definition keeps the lines the engine reads as its text', () => {
+    assert.equal(extractFootnotes('[^a]: alpha\n[l]: /url "A \\"b\\" t"\nAfter').body.split('\n').length, 2);
+
     for (const line of ['***important***', '| plain text', '- x', '- x\n- y', '[Action]: make a plan']) {
         assert.equal(extractFootnotes(`[^a]: alpha\n${line}\nmore\n\nAfter`).body.trim(), 'After');
     }
@@ -183,4 +185,23 @@ test('inline footnotes stay with their slide in the handout', async () => {
         buildHandout('A[^a]^[hello]\n\n***\n\nShow `[^` B[^a]^[there]\n\n[^a]: alpha', toMarkdown),
         'A[^a][^1]\n\n[^1]: hello\n\n---\n\nShow `[^` B[^a][^1]\n\n[^1]: there\n\n[^a]: alpha\n',
     );
+});
+
+test('a handout without notes tells a reference from code and comments', async () => {
+    const toMarkdown = await findMarkdownWriter(carve);
+    const listed = (body) => /secret/.test(
+        buildHandout(`${body}\n\n%% notes\nPrivate[^p]\n\n[^p]: secret`, toMarkdown, { notes: false }),
+    );
+
+    for (const body of ['Text %% [^p]', '%%hidden [^p]', 'Code `[^p]`', 'Escaped \\[^p]']) {
+        assert.equal(listed(body), false, body);
+    }
+
+    for (const body of ['See[^p]', '% See [^p]', 'a ` b\n\nSee[^p]\n\nc ` d', '`%% x` See[^p]']) {
+        assert.equal(listed(body), true, body);
+    }
+});
+
+test('a comment between a term and its description hides nothing', () => {
+    assert.equal(deck(`:: t\n%% c\n: ${FENCE}\n  %% notes\n  ${FENCE}\n\n***\n\n= B`).length, 2);
 });
