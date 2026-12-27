@@ -14,7 +14,9 @@
 
 const DIRECTIVE = /^[ \t]*\{\{\s*[^}\n]+?\s*\}\}[ \t]*$/m;
 
-const DEFINITIONS = new Set(['footnote', 'link_reference_definition', 'abbreviation_def']);
+const DEFINITIONS = new Set([
+    'footnote', 'link_reference_definition', 'abbreviation_def', 'snippet_definition', 'citation_definition',
+]);
 
 export class IncludeError extends Error {}
 
@@ -59,17 +61,16 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
 
     /** What a section include selected, as its file spells it, with the definitions it takes from elsewhere in it. */
     const sectionText = (text, children) => {
-        const slice = (first, last) => text.slice(
-            engine.stringOffsetOfByte(text, first.pos.startOffset),
-            engine.stringOffsetOfByte(text, last.pos.endOffset),
-        );
+        const bytes = new TextEncoder().encode(text);
+        const slice = (first, last) => new TextDecoder('utf-8', { ignoreBOM: true })
+            .decode(bytes.subarray(first.pos.startOffset, last.pos.endOffset));
         const definition = ({ type }) => DEFINITIONS.has(type);
         const blocks = children.filter((node) => !definition(node));
         const from = blocks[0]?.pos.startOffset;
         const to = blocks.at(-1)?.pos.endOffset;
 
         // Behind a quote or list marker the lines carry the container, so the writer has to spell them.
-        if (!blocks.length || (from > 0 && text[engine.stringOffsetOfByte(text, from) - 1] !== '\n')) {
+        if (!blocks.length || (from > 0 && bytes[from - 1] !== 10)) {
             return null;
         }
 
@@ -109,11 +110,14 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
                 written = sectionText(file, node.children);
             }
 
-            dependencies.push({ id: resolvePath(base, node.file), path: node.path, resolved: true });
+            // What `expand` splices itself, it also reports.
+            for (const { file: id, path } of typeof written === 'string' ? [node] : includesOf(node)) {
+                dependencies.push({ id: resolvePath(base, id), path, resolved: true });
+            }
 
             const replacement = (typeof written === 'string'
                 ? expand(written, node.file, depth + 1)
-                : engine.write({ ...document, children: node.children })).replace(/\n+$/, '');
+                : engine.write({ ...document, children: resolved(node.children) })).replace(/\n+$/, '');
 
             out += text.slice(at, start) + replacement;
             at = end;
@@ -141,6 +145,19 @@ export function includesOf(node) {
     const nested = (node.children ?? []).flatMap(includesOf);
 
     return node.type === 'include' && node.file ? [node, ...nested] : nested;
+}
+
+/** The nodes with every resolved include replaced by its content, less that file's own frontmatter. */
+function resolved(nodes) {
+    return nodes.flatMap((node) => {
+        const children = node.children && resolved(node.children);
+
+        if (node.type === 'include' && children) {
+            return children.filter((child) => child.type !== 'frontmatter');
+        }
+
+        return children ? { ...node, children } : node;
+    });
 }
 
 /** The node an RFC 6901 pointer names. */

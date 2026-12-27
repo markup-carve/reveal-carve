@@ -18,7 +18,7 @@ export const MARKDOWN_DEFAULTS = {
 
 const FENCE = /^(`{3,}|~{3,})(.*)$/;
 // GFM: the info string of a backtick fence holds no backtick.
-const FENCE_MARK = /^ *(`{3,}(?!.*`)|~{3,})/;
+const FENCE_MARK = /^ {0,3}(`{3,}(?!.*`)|~{3,})/;
 const LINE_STEPS = /^(\s*\S*)\s*\[([^\]]*)\]\s*$/;
 const SLIDE_COMMENT = /<!--\s*\.slide:\s*([\s\S]*?)\s*-->[ \t]*\r?\n?/g;
 const ELEMENT_COMMENT = /<!--\s*\.element:/;
@@ -213,56 +213,38 @@ function splitOutsideFences(markdown, separator) {
 /** Indices of lines inside a fence, its delimiters included, as GFM finds them in quotes and list items. */
 function fencedLines(lines, { closedOnly = false } = {}) {
     const inside = new Set();
-    // The content columns of the list items around the current line, inside `quotes` quote markers.
-    let items = [];
-    let quotes = 0;
+    // The blocks around the current line, outermost first: '>' for a quote, the content column for a list item.
+    let containers = [];
     let open = null;
 
     lines.forEach((raw, index) => {
-        const line = raw.trimEnd().replaceAll('\t', '    ');
+        const line = expandTabs(raw.replace(/[ \t\r]+$/, ''));
+        const { depth, start } = enter(line, containers);
+        let at = start;
 
-        if (open) {
-            const rest = unquoted(line, quotes);
+        if (open && depth === containers.length) {
+            inside.add(index);
 
-            if (rest !== null && (!rest || indentOf(rest) >= open.column)) {
-                inside.add(index);
-
-                if (open.closer.test(rest)) {
-                    open = null;
-                }
-
-                return;
+            if (open.closer.test(line.slice(at))) {
+                open = null;
             }
 
-            // A fence ends with the quote or list item it is in.
-            open = null;
-        }
-
-        const depth = /^(?: {0,3}> ?)*/.exec(line)[0].split('>').length - 1;
-
-        if (depth !== quotes) {
-            quotes = depth;
-            items = [];
-        }
-
-        let rest = unquoted(line, quotes);
-
-        if (!rest) {
             return;
         }
 
-        items = items.filter((column) => column <= indentOf(rest));
+        // A fence ends with the quote or list item it is in.
+        open = null;
+        containers = containers.slice(0, depth);
 
-        for (let item; (item = /^( *(?:[-*+]|\d{1,9}[.)]) {1,4})(?=[^ ])/.exec(rest)) && indentOf(rest) < (items.at(-1) ?? 0) + 4;) {
-            items.push(item[1].length);
-            rest = ' '.repeat(item[1].length) + rest.slice(item[1].length);
+        for (let opener; (opener = /^ {0,3}(?:(>) ?|(?:[-*+]|\d{1,9}[.)])(?: {1,4}(?=[^ ])| ))/.exec(line.slice(at)));) {
+            at += opener[0].length;
+            containers.push(opener[1] ?? at);
         }
 
-        const column = items.at(-1) ?? 0;
-        const mark = FENCE_MARK.exec(rest)?.[1];
+        const mark = FENCE_MARK.exec(line.slice(at))?.[1];
 
-        if (mark && indentOf(rest) < column + 4) {
-            open = { index, column, closer: new RegExp(`^ {${column},${column + 3}}${mark[0]}{${mark.length},}$`) };
+        if (mark) {
+            open = { index, closer: new RegExp(`^ {0,3}${mark[0]}{${mark.length},}$`) };
             inside.add(index);
         }
     });
@@ -275,23 +257,41 @@ function fencedLines(lines, { closedOnly = false } = {}) {
     return inside;
 }
 
-const indentOf = (line) => line.search(/[^ ]|$/);
+/** How many of `containers` the line continues, and where its content starts. */
+function enter(line, containers) {
+    let at = 0;
+    let depth = 0;
 
-/** `line` without `quotes` quote markers, or null when it has fewer. */
-function unquoted(line, quotes) {
-    let rest = line;
+    for (const container of containers) {
+        if (container === '>') {
+            const marker = /^ {0,3}> ?/.exec(line.slice(at));
 
-    for (let at = 0; at < quotes; at += 1) {
-        const marker = /^ {0,3}> ?/.exec(rest);
+            if (!marker) {
+                break;
+            }
 
-        if (!marker) {
-            return null;
+            at += marker[0].length;
+        } else if (line.slice(at, container).trim()) {
+            break;
+        } else {
+            at = Math.max(at, container);
         }
 
-        rest = rest.slice(marker[0].length);
+        depth += 1;
     }
 
-    return rest;
+    return { depth, start: at };
+}
+
+/** Tabs as spaces up to the next fourth column. */
+function expandTabs(line) {
+    let out = '';
+
+    for (const part of line.split(/(\t)/)) {
+        out += part === '\t' ? ' '.repeat(4 - (out.length % 4)) : part;
+    }
+
+    return out;
 }
 
 /**

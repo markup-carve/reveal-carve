@@ -9,6 +9,8 @@ const FILES = {
     'noted.crv': '= First\n\n> q[^a]\n%% notes\n\nprivate\n\n- a\n%% minutes: 5\n\n= Other\n\no\n\n[^a]: note\n',
     'links.crv': '= A\n\n[t][l]\n\n= B\n\n[l]: /u\n',
     'quoted.crv': '> = A\n>\n> x\n\ny\n',
+    'snippets.crv': '{$x}: hi\n\n= A\n\na\n\n= B\n\n{$y}: ho\n',
+    'region.crv': '%% #region rules\n\n{{ rules.crv }}\n\n%% #endregion rules\n',
     'wide.crv': '= Größe 🎉\n\nä\n\n= Zwei\n\nüber\n\n= Drei\n',
     'topics.crv': '= Intro\n\ni\n\n= Tabs\n\n%% minutes: 5\n\nt\n\n--\n\nmore\n\n{{ rules.crv }}\n\n= Other\n\no\n',
 };
@@ -37,6 +39,20 @@ test('a section in a file with other scripts is cut at the right place', () => {
 test('a section brings the links it uses, and a quoted one loses its markers', () => {
     assert.equal(expand('{{ links.crv #A }}').source, '= A\n\n[t][l]\n\n[l]: /u');
     assert.equal(expand('{{ quoted.crv #A }}').source, '= A\n\nx');
+});
+
+test('a definition elsewhere in the file does not move the bounds of a section', () => {
+    const { source } = expand('{{ snippets.crv #A }}');
+
+    assert.match(source, /^= A\n\na\n/);
+    assert.doesNotMatch(source, /= B/);
+});
+
+test('an include inside a region is expanded and followed', () => {
+    const { source, dependencies } = expand('{{ region.crv @region:rules }}');
+
+    assert.match(source, /= Rules/);
+    assert.deepEqual(dependencies.map(({ path }) => path), ['region.crv', 'rules.crv']);
 });
 
 test('an include in a sentence needs no engine', () => {

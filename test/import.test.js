@@ -217,3 +217,9 @@ test('notes below a list item with an open fence stay notes', () => {
 
     assert.match(source, /%% notes\n\nprivate/);
 });
+
+test('a notes line in a nested or tabbed fence stays code', () => {
+    for (const slide of ['- > ~~~md\n  > Note: x\n  > ~~~', '-\t~~~js\n    Note: x\n    ~~~', '~~~\n~~~\u00a0\nNote: x\n~~~']) {
+        assert.doesNotMatch(importMarkdownDeck(slide, { engine: carve }).source, /%% notes/, slide);
+    }
+});

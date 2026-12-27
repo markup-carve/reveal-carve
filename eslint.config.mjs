@@ -39,6 +39,7 @@ export default [
                 matchMedia: 'readonly',
                 Reveal: 'readonly',
                 TextDecoder: 'readonly',
+                TextEncoder: 'readonly',
                 setInterval: 'readonly',
                 clearInterval: 'readonly',
                 setImmediate: 'readonly',
