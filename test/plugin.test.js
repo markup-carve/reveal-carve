@@ -190,11 +190,13 @@ test('a callout badge returns to every step of a block with line steps', () => {
     protectCallouts(deck);
     block.innerHTML = 'a = 1\nb = 2 1';
     block.after(block.cloneNode(true), block.cloneNode(true));
+    [...document.querySelectorAll('code + code')].forEach((code) => code.classList.add('fragment'));
+    block.parentNode.insertAdjacentHTML('beforeend', '<code>c = 3\nd = 4 1</code>');
     deck.emit('ready');
 
     assert.deepEqual(
         [...document.querySelectorAll('code')].map((code) => code.innerHTML),
-        Array(3).fill(`a = 1\nb = 2 ${badge(1)}`),
+        [...Array(3).fill(`a = 1\nb = 2 ${badge(1)}`), 'c = 3\nd = 4 1'],
     );
 });
 

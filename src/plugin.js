@@ -252,9 +252,10 @@ export function protectCallouts(deck) {
     }));
 
     const restore = () => {
-        // The highlighter repeats a block with line steps next to the original, once for each later step.
-        const copies = remembered.flatMap(({ block, markers }) => (
-            [...block.parentNode.children].filter((child) => child.matches('code')).map((code) => ({ code, markers }))));
+        // The highlighter repeats a block with line steps as fragments next to it, one for each later step.
+        const copies = remembered.flatMap(({ block, markers }) => [block, ...[...block.parentNode.children].filter(
+            (child) => child !== block && child.matches('code.fragment') && child.textContent === block.textContent,
+        )].map((code) => ({ code, markers })));
 
         for (const { code, markers } of copies) {
             if (code.querySelector('.callout')) {

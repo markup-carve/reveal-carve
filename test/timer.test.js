@@ -73,8 +73,9 @@ test('counts the slides inside a vertical stack', () => {
 test('is shown in the speaker view and hidden on the projector', () => {
     // The speaker view asks for events from its current slide, not from its preview of the next one.
     for (const [speaker, postMessageEvents] of [[true, true], [true, false], [false, true]]) {
-        const { document } = setupDom(PLANNED);
-        const deck = { ...fakeDeck(document, { postMessageEvents }), isSpeakerNotes: () => speaker };
+        const { document, window } = setupDom(PLANNED);
+        window.location = { search: postMessageEvents ? '?receiver&postMessageEvents=true' : '?receiver' };
+        const deck = { ...fakeDeck(document, { postMessageEvents: true }), isSpeakerNotes: () => speaker };
         const timer = setupTimer(deck, { timer: true });
 
         assert.equal(timer.element.classList.contains('deck-timer-always'), speaker && postMessageEvents);

@@ -43,9 +43,9 @@ export function stopTimer(deck) {
     running.get(deck.getRevealElement())?.stop();
 }
 
-/** Whether this is the current slide of the speaker view; its preview of the next slide does not ask for events. */
+/** Whether this is the current slide of the speaker view, whose address asks for events; the next slide's does not. */
 function isSpeakerSlide(deck) {
-    return Boolean(deck.isSpeakerNotes?.() && deck.getConfig().postMessageEvents);
+    return Boolean(deck.isSpeakerNotes?.()) && /[?&]postMessageEvents=true/.test(window.location?.search ?? '');
 }
 
 /**
