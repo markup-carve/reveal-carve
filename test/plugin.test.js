@@ -252,3 +252,21 @@ test('converting through the exposed method starts no timer on a destroyed deck'
     await instance.convert({ ...deck });
     assert.equal(document.querySelectorAll('.deck-timer').length, 0);
 });
+
+test('a start that was destroyed adds nothing to the next one', async () => {
+    const { document } = setupDom('<section data-carve="a.crv"></section><section data-minutes="5"></section>');
+    const answers = [];
+    globalThis.fetch = () => new Promise((resolve) => {
+        answers.push(() => resolve({ ok: true, text: async () => 'A' }));
+    });
+    const instance = plugin();
+    const old = instance.init(fakeDeck(document, { carve: { carve: fakeEngine(), timer: 'always' } }));
+
+    instance.destroy();
+    const next = instance.init(fakeDeck(document, { carve: { carve: fakeEngine() } }));
+    answers[1]();
+    await next;
+    answers[0]();
+    await old;
+    assert.equal(document.querySelectorAll('.deck-timer').length, 0);
+});

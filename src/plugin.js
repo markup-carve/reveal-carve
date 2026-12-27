@@ -347,7 +347,7 @@ async function convert(deck, isAlive = () => true) {
             getSlidesElement: () => deck.getRevealElement().querySelector('.slides'),
         });
     }
-    if (!isAlive(deck)) {
+    if (!isAlive()) {
         return;
     }
 
@@ -359,29 +359,29 @@ async function convert(deck, isAlive = () => true) {
 }
 
 const plugin = () => {
-    let started = null;
-    // Reveal hands out more than one API object for a deck.
-    const isAlive = (deck) => started?.getRevealElement() === deck.getRevealElement();
+    // The current start; a conversion that outlives it changes nothing more.
+    let current = null;
+    const during = (start) => () => start !== null && start === current;
 
     return {
         id: 'carve',
 
         init(deck) {
-            started = deck;
+            current = { deck };
 
-            return convert(deck, isAlive);
+            return convert(deck, during(current));
         },
 
         destroy() {
-            if (started) {
-                stopTimer(started);
-                started = null;
+            if (current) {
+                stopTimer(current.deck);
+                current = null;
             }
         },
 
         // Exposed through Reveal.getPlugin('carve') so slides added later can be
         // converted with the same settings.
-        convert: (deck) => convert(deck, isAlive),
+        convert: (deck) => convert(deck, during(current)),
         renderDeck,
     };
 };
