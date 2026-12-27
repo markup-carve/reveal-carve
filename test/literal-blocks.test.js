@@ -193,11 +193,11 @@ test('a handout without notes tells a reference from code and comments', async (
         buildHandout(`${body}\n\n%% notes\nPrivate[^p]\n\n[^p]: secret ^[secret]`, toMarkdown, { notes: false }),
     );
 
-    for (const body of ['Text %% [^p]', '%%hidden [^p]', 'Code `[^p]`', 'Escaped \\[^p]']) {
+    for (const body of ['Text %% [^p]', '%%hidden [^p]', 'Code `[^p]`', 'Escaped \\[^p]', '[x](/url "a %% [^p]")']) {
         assert.equal(listed(body), false, body);
     }
 
-    for (const body of ['See[^p]', '% See [^p]', 'a ` b\n\nSee[^p]\n\nc ` d', '`%% x` See[^p]', '[x](/url "a %% b") See[^p]']) {
+    for (const body of ['See[^p]', '% See [^p]', 'a ` b\n\nSee[^p]\n\nc ` d', '`%% x` See[^p]', '`value`%%%\n\n***\n\nSee[^p]', '[x](/url "a %% b") See[^p]']) {
         assert.equal(listed(body), true, body);
     }
 });
@@ -208,4 +208,8 @@ test('a comment between a term and its description hides nothing', () => {
 
 test('a reference in a fence left open attaches no definition', () => {
     assert.doesNotMatch(deck(`A\n\n%% notes\nS[^p]\n\n[^p]: secret\n\n***\n\n${FENCE}\n[^p]`)[1], /secret/);
+});
+
+test('a fence at the column of the list marker above is outside the list', () => {
+    assert.match(deck(`= A\n\n  - item\n  ${FENCE}\n  code\n  ${FENCE}\nSee[^p]\n\n***\n\n= B\n\n[^p]: note`)[0], /note/);
 });

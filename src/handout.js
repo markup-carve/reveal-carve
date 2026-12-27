@@ -38,9 +38,8 @@ export function buildHandout(source, toMarkdown, options = {}) {
 
     const parsed = bodies.map((chunk) => parseSlide(chunk, config));
     // Without the notes, a definition that no visible slide uses may belong to them.
-    const listed = includeNotes ? new Set(definitions.keys()) : footnotesOf(
-        parsed.map((slide) => withoutLiterals(slide.body)).join('\n'),
-        new Map(Array.from(definitions, ([id, definition]) => [id, withoutLiterals(definition)])),
+    const listed = includeNotes ? new Set(definitions.keys()) : new Set(
+        parsed.flatMap((slide) => [...footnotesOf(slide.body, definitions, withoutLiterals)]),
     );
     const shown = new Map([...listed].map((id) => [id, definitions.get(id)]));
 
