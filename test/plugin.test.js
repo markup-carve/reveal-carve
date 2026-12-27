@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import plugin, { ensureFooter } from '../src/plugin.js';
+import plugin, { ensureFooter, protectCallouts } from '../src/plugin.js';
 import { fakeDeck, fakeEngine, setupDom, teardownDom } from './helpers/dom.js';
 
 afterEach(teardownDom);
@@ -140,4 +140,121 @@ test('passes the separators from the section through to the slicer', async () =>
     await plugin().init(fakeDeck(document, { carve: { carve: fakeEngine() } }));
 
     assert.equal(document.querySelectorAll('.slides > section').length, 2);
+});
+
+test('takes the engine from the documented engine option', async () => {
+    const { document } = setupDom('<section data-carve><textarea data-template>x</textarea></section>');
+
+    await plugin().init(fakeDeck(document, { carve: { engine: fakeEngine() } }));
+
+    assert.match(document.querySelector('.slides > section').innerHTML, /<p>x<\/p>/);
+});
+
+test('leaves footnote definitions alone when asked to', async () => {
+    const { document } = setupDom('<section data-carve><textarea data-template>A[^n]\n\n***\n\nB\n\n[^n]: alpha</textarea></section>');
+
+    await plugin().init(fakeDeck(document, { carve: { render: (text) => text, footnotes: false } }));
+
+    const [first, second] = document.querySelectorAll('.slides > section');
+    assert.equal(first.textContent.trim(), 'A[^n]');
+    assert.match(second.textContent, /\[\^n\]: alpha/);
+});
+
+const callouts = (code) => `<section><pre><code class="language-js">${code}</code></pre></section>`;
+const badge = (number) => `<b class="callout" data-callout="${number}">${number}</b>`;
+
+test('a callout badge returns to its own place after highlighting', () => {
+    const { document } = setupDom(callouts(`const a = 1\nconst b = 2;  ${badge(1)}\nrun(1) // see ${badge(12)}`));
+    const deck = fakeDeck(document);
+    const block = document.querySelector('code');
+
+    protectCallouts(deck);
+    block.innerHTML = '<span class="hljs-keyword">const</span> a = <span class="hljs-number">1</span>\n'
+        + '<span class="hljs-keyword">const</span> b = <span class="hljs-number">2</span>;  <span class="hljs-number">1</span>\n'
+        + 'run(<span class="hljs-number">1</span>) <span class="hljs-comment">// see 12</span>';
+    deck.emit('ready');
+
+    assert.equal(
+        block.innerHTML,
+        '<span class="hljs-keyword">const</span> a = <span class="hljs-number">1</span>\n'
+        + `<span class="hljs-keyword">const</span> b = <span class="hljs-number">2</span>;  ${badge(1)}\n`
+        + `run(<span class="hljs-number">1</span>) <span class="hljs-comment">// see ${badge(12)}</span>`,
+    );
+});
+
+test('a callout badge returns to every step of a block with line steps', () => {
+    const { document } = setupDom(callouts(`a = 1\nb = 2 ${badge(1)}`));
+    const deck = fakeDeck(document);
+    const block = document.querySelector('code');
+
+    protectCallouts(deck);
+    block.innerHTML = 'a = 1\nb = 2 1';
+    block.after(block.cloneNode(true), block.cloneNode(true));
+    [...document.querySelectorAll('code + code')].forEach((code) => code.classList.add('fragment'));
+    block.parentNode.insertAdjacentHTML('beforeend', '<code>c = 3\nd = 4 1</code>');
+    deck.emit('ready');
+
+    assert.deepEqual(
+        [...document.querySelectorAll('code')].map((code) => code.innerHTML),
+        [...Array(3).fill(`a = 1\nb = 2 ${badge(1)}`), 'c = 3\nd = 4 1'],
+    );
+});
+
+test('a callout badge returns to a numbered block, which has no line breaks', () => {
+    const { document } = setupDom(callouts(`a = 1\n\nb = 2 ${badge(1)}`));
+    const deck = fakeDeck(document);
+    const block = document.querySelector('code');
+
+    protectCallouts(deck);
+    block.innerHTML = '<table><tr><td>a = 1</td></tr><tr><td> </td></tr><tr><td>b = 2 1</td></tr></table>';
+    deck.emit('ready');
+
+    assert.equal(block.querySelectorAll('td')[2].innerHTML, `b = 2 ${badge(1)}`);
+    assert.equal(block.querySelectorAll('.callout').length, 1);
+});
+
+test('converting again keeps one timer, and destroying the plugin stops it', async () => {
+    const { document } = setupDom('<section data-minutes="5"></section>');
+    const deck = fakeDeck(document, { carve: { timer: 'always' } });
+    const removed = [];
+    deck.off = (name) => removed.push(name);
+    const instance = plugin();
+
+    await instance.init(deck);
+    await instance.convert(deck);
+    assert.equal(document.querySelectorAll('.deck-timer').length, 1);
+    assert.deepEqual(removed, ['slidechanged']);
+
+    instance.destroy();
+    assert.equal(document.querySelectorAll('.deck-timer').length, 0);
+    assert.deepEqual(removed, ['slidechanged', 'slidechanged']);
+});
+
+test('a deck destroyed while it loads starts no timer', async () => {
+    const { document } = setupDom('<section data-carve="a.crv"></section><section data-minutes="5"></section>');
+    globalThis.fetch = async () => ({ ok: true, text: async () => 'A' });
+    const instance = plugin();
+    const loading = instance.init(fakeDeck(document, { carve: { carve: fakeEngine(), timer: 'always' } }));
+
+    instance.destroy();
+    await loading;
+    assert.equal(document.querySelectorAll('.deck-timer').length, 0);
+});
+
+test('a start that was destroyed adds nothing to the next one', async () => {
+    const { document } = setupDom('<section data-carve="a.crv"></section><section data-minutes="5"></section>');
+    const answers = [];
+    globalThis.fetch = () => new Promise((resolve) => {
+        answers.push(() => resolve({ ok: true, text: async () => 'A' }));
+    });
+    const instance = plugin();
+    const old = instance.init(fakeDeck(document, { carve: { carve: fakeEngine(), timer: 'always' } }));
+
+    instance.destroy();
+    const next = instance.init(fakeDeck(document, { carve: { carve: fakeEngine() } }));
+    answers[1]();
+    await next;
+    answers[0]();
+    await old;
+    assert.equal(document.querySelectorAll('.deck-timer').length, 0);
 });

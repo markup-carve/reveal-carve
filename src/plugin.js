@@ -23,7 +23,7 @@ import { managedRenderers } from './renderer-runtime.js';
 import { renderDeck, DEFAULTS, deckSeparator } from './slice.js';
 import { carveRenderer, extensionSpec, missingRenderers, resolveExtensions } from './extensions.js';
 import { setupTabs } from './tabs.js';
-import { setupTimer } from './timer.js';
+import { setupTimer, stopTimer } from './timer.js';
 import { registerCarveLanguages } from './highlight.js';
 
 function dedent(text) {
@@ -55,6 +55,7 @@ function readOptions(section, config) {
             || config.splitAtHeading
             || DEFAULTS.splitAtHeading,
         elements: config.elements,
+        footnotes: config.footnotes,
         moveCodeAttributes: config.moveCodeAttributes,
         throwOnError: config.throwOnError,
         onError: config.onError,
@@ -93,7 +94,7 @@ function rendererFrom(config) {
         return config.render;
     }
 
-    const engine = config.carve || (typeof window !== 'undefined' ? window.carve : undefined);
+    const engine = config.carve || config.engine || (typeof window !== 'undefined' ? window.carve : undefined);
 
     if (!engine || typeof engine.render !== 'function') {
         throw new Error(
@@ -184,6 +185,42 @@ export function markDiffs(deck) {
     paint();
 }
 
+const solid = (text) => text.replace(/\s+/g, '').length;
+
+/** The text nodes of a block, each with its range counted in characters that are not whitespace. */
+function textRuns(block) {
+    const walker = document.createTreeWalker(block, 4);
+    const runs = [];
+    let from = 0;
+
+    while (walker.nextNode()) {
+        const to = from + solid(walker.currentNode.data);
+        runs.push({ node: walker.currentNode, from, to });
+        from = to;
+    }
+
+    return runs;
+}
+
+/** Put a marker over its number, which a highlighter may have wrapped as a literal of its own. */
+function placeMarker({ node, from }, at, element) {
+    const number = element.textContent.trim();
+    const start = [...node.data.matchAll(/\S/g)][at - from].index;
+
+    if (!node.data.startsWith(number, start)) {
+        return;
+    }
+
+    if (node.data === number && node.parentNode.matches('.hljs-number')) {
+        node.parentNode.replaceWith(element);
+
+        return;
+    }
+
+    node.after(element, document.createTextNode(node.data.slice(start + number.length)));
+    node.data = node.data.slice(0, start);
+}
+
 /**
  * Keep callout markers through syntax highlighting.
  *
@@ -192,6 +229,9 @@ export function markDiffs(deck) {
  * comes back as a bare number and loses its badge. The markers are remembered
  * before that happens and written back on `ready`, which is after every plugin,
  * including the highlighter, has run.
+ *
+ * A marker is found again by the characters before it. Whitespace does not count:
+ * the highlighter trims it, and drops the line breaks of a numbered block.
  */
 export function protectCallouts(deck) {
     const blocks = new Set(
@@ -206,36 +246,31 @@ export function protectCallouts(deck) {
     const remembered = [...blocks].map((block) => ({
         block,
         markers: [...block.querySelectorAll('.callout')].map((marker) => ({
-            number: marker.textContent.trim(),
-            html: marker.outerHTML,
+            element: marker.cloneNode(true),
+            at: textRuns(block).find(({ node }) => marker.contains(node))?.from,
         })),
     }));
 
     const restore = () => {
-        for (const { block, markers } of remembered) {
-            if (block.querySelector('.callout')) {
+        // The highlighter repeats a block with line steps as fragments next to it, one for each later step.
+        const copies = remembered.flatMap(({ block, markers }) => [block, ...[...block.parentNode.children].filter(
+            (child) => child !== block && child.matches('code.fragment') && child.textContent === block.textContent,
+        )].map((code) => ({ code, markers })));
+
+        for (const { code, markers } of copies) {
+            if (code.querySelector('.callout')) {
                 continue;
             }
 
-            let html = block.innerHTML;
+            const runs = textRuns(code);
 
-            for (const marker of markers) {
-                // The highlighter usually wraps the number as a literal, so the
-                // wrapped form is tried first; the bare one covers a language
-                // whose grammar leaves it alone. Both are anchored to the end of
-                // the line, which is what keeps a number inside the code safe.
-                const wrapped = new RegExp(
-                    `<span class="hljs-number">${marker.number}</span>(\\s*)$`,
-                    'm',
-                );
-                const bare = new RegExp(`(^|[^\\w"'>])${marker.number}(\\s*)$`, 'm');
+            for (const { element, at } of [...markers].reverse()) {
+                const run = runs.find(({ from, to }) => at >= from && at < to);
 
-                html = wrapped.test(html)
-                    ? html.replace(wrapped, `${marker.html}$1`)
-                    : html.replace(bare, `$1${marker.html}$2`);
+                if (run) {
+                    placeMarker(run, at, element.cloneNode(true));
+                }
             }
-
-            block.innerHTML = html;
         }
     };
 
@@ -266,7 +301,8 @@ export function ensureFooter(deck, config) {
     parent.insertBefore(footer, element.nextSibling);
 }
 
-async function convert(deck) {
+/** `isAlive` tells whether the deck still runs once the sources and renderers have loaded. */
+async function convert(deck, isAlive = () => true) {
     const hljs = deck.getPlugin?.('highlight')?.hljs;
     if (hljs) {
         registerCarveLanguages(hljs);
@@ -311,6 +347,10 @@ async function convert(deck) {
             getSlidesElement: () => deck.getRevealElement().querySelector('.slides'),
         });
     }
+    if (!isAlive()) {
+        return;
+    }
+
     ensureFooter(deck, config);
     setupTabs(deck, config);
     setupTimer(deck, config);
@@ -318,18 +358,33 @@ async function convert(deck) {
     markDiffs(deck);
 }
 
-const plugin = () => ({
-    id: 'carve',
+const plugin = () => {
+    // The current start; a conversion that outlives it changes nothing more.
+    let current = null;
 
-    init(deck) {
-        return convert(deck);
-    },
+    return {
+        id: 'carve',
 
-    // Exposed through Reveal.getPlugin('carve') so slides added later can be
-    // converted with the same settings.
-    convert,
-    renderDeck,
-});
+        init(deck) {
+            const start = { deck };
+            current = start;
+
+            return convert(deck, () => start === current);
+        },
+
+        destroy() {
+            if (current) {
+                stopTimer(current.deck);
+                current = null;
+            }
+        },
+
+        // Exposed through Reveal.getPlugin('carve') so slides added later can be
+        // converted with the same settings.
+        convert,
+        renderDeck,
+    };
+};
 
 export default plugin;
 export { plugin as RevealCarve, convert, renderDeck };

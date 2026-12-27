@@ -58,3 +58,13 @@ test('a custom function named like an extension does not hide that extension', (
 
     assert.ok(spec.includes(mermaid) && spec.includes('mermaid'));
 });
+
+test('static mode keeps display math for the page renderer', () => {
+    const source = fence('math', 'T < E + P');
+
+    assert.equal(renderWith(['mathBlock'], { mode: 'static' })(source), renderWith(['mathBlock'], {})(source));
+    assert.match(renderWith(['mathBlock'], { mode: 'static' })(source), /class="math display"[^>]*>\\\[T &lt; E \+ P\\\]</);
+
+    const build = () => '<math></math>';
+    assert.match(renderWith([{ name: 'mathBlock', options: { build } }], { mode: 'static' })(source), /<math><\/math>/);
+});

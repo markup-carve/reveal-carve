@@ -14,7 +14,7 @@ export default [
     // typescript-eslint rules this config does not load, which is an error in
     // itself.
     {
-        ignores: ['dist/**', 'site/**', 'coverage/**'],
+        ignores: ['dist/**', 'site/**', 'coverage/**', 'demo/vendor/**'],
     },
     {
         files: ['src/**/*.js', 'scripts/**/*.mjs', 'test/**/*.js'],

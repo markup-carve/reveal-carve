@@ -35,18 +35,41 @@ export function plannedSeconds(slides, upTo) {
     return elapsed;
 }
 
+// By reveal element: reveal hands plugins another API object than the page has.
+const running = new WeakMap();
+
+/** Stop the timer of a deck, if it has one. */
+export function stopTimer(deck) {
+    running.get(deck.getRevealElement())?.stop();
+}
+
+/** The speaker view asks its current slide for events, after `receiver` in the address, and its next slide not. */
+function isSpeakerSlide(deck) {
+    return Boolean(deck.isSpeakerNotes?.())
+        && /[?&]receiver(?:&.*)?&postMessageEvents=true/.test(window.location?.search ?? '');
+}
+
 /**
+ * Start the timer of a deck. One that already runs is replaced and keeps its clock.
+ *
  * @param {object} deck reveal instance
  * @param {object} config the `carve` config block
  */
 export function setupTimer(deck, config = {}) {
+    const element = deck.getRevealElement();
+    const started = running.get(element)?.started ?? Date.now();
+    stopTimer(deck);
+
     if (!config.timer) {
         return null;
     }
 
-    const element = deck.getRevealElement();
     const parent = element.parentNode || document.body;
-    const slides = [...element.querySelectorAll('.slides > section')];
+    // Reveal takes hidden slides out only after its plugins have started.
+    const counted = (slide) => slide.matches('section')
+        && (deck.getConfig().showHiddenSlides || slide.getAttribute('data-visibility') !== 'hidden');
+    const slides = [...element.querySelectorAll('.slides > section')].filter(counted).flatMap((section) => (
+        [...section.children].some((child) => child.matches('section')) ? [...section.children].filter(counted) : [section]));
     const planned = slides.reduce((sum, slide) => sum + minutesOf(slide), 0);
 
     if (!planned) {
@@ -59,13 +82,11 @@ export function setupTimer(deck, config = {}) {
 
     // The speaker view is a separate window that copies the deck; showing the
     // timer only there keeps it off the projector.
-    if (config.timer === 'always') {
+    if (config.timer === 'always' || isSpeakerSlide(deck)) {
         box.classList.add('deck-timer-always');
     }
 
     parent.appendChild(box);
-
-    const started = Date.now();
 
     const tick = () => {
         const index = slides.indexOf(deck.getCurrentSlide?.() || slides[0]);
@@ -81,12 +102,18 @@ export function setupTimer(deck, config = {}) {
     const handle = setInterval(tick, 1000);
     deck.on?.('slidechanged', tick);
 
-    return {
+    const timer = {
         element: box,
+        started,
         tick,
         stop() {
             clearInterval(handle);
+            deck.off?.('slidechanged', tick);
             box.remove();
+            running.delete(element);
         },
     };
+    running.set(element, timer);
+
+    return timer;
 }

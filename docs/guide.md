@@ -96,7 +96,7 @@ for formats, validation and browser-plugin behavior.
 ```html
 <section data-carve="slides/deck.crv"></section>
 
-<script src="node_modules/@markup-carve/carve/dist/carve.iife.min.js"></script>
+<script src="node_modules/@markup-carve/reveal-carve/dist/carve.iife.min.js"></script>
 <script src="node_modules/reveal.js/dist/reveal.js"></script>
 <script src="node_modules/@markup-carve/reveal-carve/dist/reveal-carve.js"></script>
 <script>
@@ -126,7 +126,9 @@ Inline sources work too:
 </section>
 ```
 
-The engine comes from the global `carve` object. Override it with
+The engine comes from the global `carve` object. The bundle above is the Carve
+engine with its standard extensions, which the bundle in the Carve package itself
+does not include. Override it with
 `Reveal.initialize({ carve: { carve: myEngine } })`, or pass a plain function with
 `{ carve: { render: (text) => html } }`.
 

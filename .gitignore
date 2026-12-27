@@ -7,5 +7,6 @@ demo/static.html
 dist/
 site/
 demo/generated.html
+demo/vendor/
 demo/handout.md
 types/

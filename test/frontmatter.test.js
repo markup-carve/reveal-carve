@@ -243,3 +243,21 @@ test('what the parser reads and what the runtime reads agree', () => {
     assert.deepEqual(readFrontmatter(source).options.renderers, readRenderers(source));
     assert.equal(readFrontmatter(source).source, splitFrontmatter(source).source);
 });
+
+test('the runtime reads CRLF line ends and YAML comments as the parser does', () => {
+    for (const settings of [
+        'reveal:\n  renderers:\n    - mermaid # chart\n    # and\n\n    - katex\n  theme: white',
+        'reveal: # deck\n  renderers: [mermaid, katex] # both\ntitle: x',
+        'reveal:\n  # renderers: [katex]\n  renderers: # list\n    - mermaid\n  legacyDashSeparator: true # compatibility',
+        'reveal:\n  theme: white\n# legacyDashSeparator: true\n  legacyDashSeparator: false',
+        'title: reveal\nreveal:\n  theme: white\nlang: en',
+    ]) {
+        for (const eol of ['\n', '\r\n']) {
+            const source = `---yaml\n${settings}\n---\n\n= Deck\n`.replaceAll('\n', eol);
+            const { options } = readFrontmatter(source);
+
+            assert.deepEqual(readRenderers(source), options.renderers ?? [], source);
+            assert.equal(readLegacyDashSeparator(source), options.legacyDashSeparator ?? false, source);
+        }
+    }
+});

@@ -10,6 +10,7 @@
 import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const projectRequire = () => createRequire(join(process.cwd(), 'package.json'));
@@ -28,7 +29,8 @@ export const VENDORABLE = [
         name: '@markup-carve/carve',
         from: '@markup-carve/carve/package.json',
         copy: [{ source: 'dist/carve.iife.min.js', target: 'carve.iife.min.js' }],
-        fallback: new URL('../dist/carve.iife.min.js', import.meta.url).pathname,
+        // The engine's own bundle has no standard extensions; this package's does.
+        preferred: fileURLToPath(new URL('../dist/carve.iife.min.js', import.meta.url)),
         what: 'the Carve engine, for decks rendered in the browser',
     },
     {
@@ -36,7 +38,7 @@ export const VENDORABLE = [
         // the bundle; every deck needs the stylesheet.
         name: '@markup-carve/reveal-carve',
         from: '@markup-carve/reveal-carve/package.json',
-        self: new URL('..', import.meta.url).pathname,
+        self: fileURLToPath(new URL('..', import.meta.url)),
         copy: [
             { source: 'dist/reveal-carve.js', target: 'reveal-carve.js' },
             { source: 'dist/reveal-carve.css', target: 'reveal-carve.css' },
@@ -115,11 +117,9 @@ export function vendorAssets(target, options = {}) {
         }
 
         for (const file of entry.copy) {
-            const source = existsSync(join(base, file.source))
-                ? join(base, file.source)
-                : entry.fallback;
+            const source = [entry.preferred, join(base, file.source)].find((path) => path && existsSync(path));
 
-            if (!source || !existsSync(source)) {
+            if (!source) {
                 missing.push({ ...entry, detail: file.source });
                 continue;
             }
