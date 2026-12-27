@@ -10,7 +10,7 @@ import { splitFrontmatter } from './frontmatter-split.js';
 
 import {
     asListItemText, attachFootnotes, chapterTitles, DEFAULTS, deckMinutes, deckSeparator, extractFootnotes,
-    footnotesOf, parseSlide, splitSlidesSource, stripInSlideRuleMarkers, verticalSlides,
+    footnotesOf, parseSlide, REFERENCE, splitSlidesSource, stripInSlideRuleMarkers, verticalSlides,
 } from './slice.js';
 
 /**
@@ -49,8 +49,8 @@ export function buildHandout(source, toMarkdown, options = {}) {
             return names;
         }
 
-        const pattern = names.map((id) => id.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|');
-        const renamed = text.replace(new RegExp(`\\[\\^(${pattern})\\]`, 'g'), (_, id) => `[^${stem}${names.indexOf(id)}]`);
+        const renamed = text.replace(REFERENCE, (match, id) => (
+            names.includes(id) ? `[^${stem}${names.indexOf(id)}]` : match));
         const bare = toMarkdown(renamed);
         const defined = toMarkdown(`${names.map((_, index) => `[^${stem}${index}]: x`).join('\n')}\n\n${renamed}`);
         const escaped = (markdown, index) => markdown.split(`\\[^${stem}${index}\\]`).length;

@@ -295,7 +295,7 @@ function takeDirective(source, pattern) {
 
 /** `text` without blank lines around it. The indentation of its first line stays: it decides what is in a list. */
 function withoutBlankEnds(text) {
-    return text.trimEnd().replace(/^(?:[ \t]*\r?\n)+/, '');
+    return text.trimEnd().replace(/^\uFEFF?(?:[ \t]*\r?\n)*/, '');
 }
 
 /**
@@ -482,7 +482,10 @@ function attributesAbove(source, index) {
     return start;
 }
 
-const DEFINITION = /^\[\^([^\]\n]+)\]:[ \t]+(?=\S)/;
+// The names the engine accepts: a bracket or a final backslash only escaped.
+const NAME = '\\[\\^((?:\\\\.|[^[\\]\\\\\\n])+)\\]';
+export const REFERENCE = new RegExp(NAME, 'g');
+const DEFINITION = new RegExp(`^${NAME}:[ \\t]+(?=\\S)`);
 // What starts a block below a line of text. A `%%` line is a deck directive first, so it ends a definition too.
 const BLOCK = new RegExp([
     '`{3,}(?!.*`)', '%%', ':::', '\\*{3,}$',
@@ -578,7 +581,7 @@ const withoutBlocks = (text) => splitAt(text, literalSpans(text)).join('\n');
 /** The names of the definitions `text` refers to, also through another one. */
 export function footnotesOf(text, definitions) {
     const referenced = (part) => (part.includes('[^')
-        ? Array.from(withoutBlocks(part).matchAll(/\[\^([^[\]\n]+)\]/g), (match) => match[1]).filter((id) => definitions.has(id))
+        ? Array.from(withoutBlocks(part).matchAll(REFERENCE), (match) => match[1]).filter((id) => definitions.has(id))
         : []);
     const needed = new Set(definitions.size ? referenced(text) : []);
 
@@ -607,7 +610,7 @@ export function headingOf(source, options = {}) {
 }
 
 function firstHeading(slide) {
-    const [match] = freeMatches(slide.body, /(?:^|(?<![\s\S])[ \t\uFEFF]+)(?:#{1,3}|={1,3})\s+(.+)$/);
+    const [match] = freeMatches(slide.body, /(?:^|(?<![\s\S])[ \t]+)(?:#{1,3}|={1,3})\s+(.+)$/);
 
     return match ? match[1].trim() : '';
 }

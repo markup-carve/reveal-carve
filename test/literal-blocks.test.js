@@ -213,8 +213,12 @@ test('a handout without notes tells a reference from code and comments', async (
     );
 
     assert.match(
-        buildHandout('A[^a]\n\n[^a]: see [^b\\[c]\n\n[^b\\[c]: detail', toMarkdown, { notes: false }),
-        /detail/,
+        buildHandout('A[^b\\[c]\n\n[^b\\[c]: see [^d\\]]\n\n[^d\\]]: detail', toMarkdown, { notes: false }),
+        /^A\[\^[\s\S]*detail/,
+    );
+    assert.doesNotMatch(
+        buildHandout('A [^b[c]\n\n%% notes\nHidden\n\n[^b[c]: private', toMarkdown, { notes: false }),
+        /private/,
     );
 
     for (const body of ['See[^p]', '% See [^p]', 'a ` b\n\nSee[^p]\n\nc ` d', '`%% x` See[^p]', 'See[^p](also)', 'See [^q](also [^p])', '`value`%%%\n\n***\n\nSee[^p]', '[x](/url "a %% b") See[^p]']) {
@@ -246,6 +250,7 @@ test('an indented first heading or fence still counts', () => {
 
     assert.equal(headingOf('  = Topic\n\nText'), 'Topic');
     assert.equal(headingOf('\uFEFF= Topic'), 'Topic');
+    assert.equal(headingOf('\uFEFF\n  = Topic\n\n= Other'), 'Topic');
     assert.equal(headingOf('\u00A0= Text\n\n= Topic'), 'Topic');
     assert.equal(headingOf('  - item\n  %%%\n= Secret\n  %%%\n\n= Real'), 'Real');
     assert.deepEqual(lint(`  = Topic\n\n${'word '.repeat(60)}`), []);
