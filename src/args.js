@@ -87,7 +87,7 @@ export function parseArgs(argv) {
                 options.version = argv[++index];
                 break;
             case '--budget':
-                options.budget = Number(argv[++index]);
+                options.budget = parseBudget(argv[++index]);
                 break;
             case '--port':
                 options.port = Number(argv[++index]);
@@ -157,6 +157,14 @@ export function parseArgs(argv) {
     }
 
     return { positional, options };
+}
+
+function parseBudget(value) {
+    if (!/^\d+(?:\.\d+)?$/.test(value ?? '')) {
+        throw new Error(`--budget takes a number of minutes; got ${value}`);
+    }
+
+    return Number(value);
 }
 
 // Handed to `carve lint --rules` as is; Carve checks the rule ids and states.

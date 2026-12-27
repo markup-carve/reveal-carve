@@ -58,7 +58,7 @@ them.
 | `pdf <source> <out.pdf>` | a print copy, built and printed by Chrome |
 | `vendor <dir>` | copy reveal, Carve and the renderers next to the deck |
 | `import <deck.md> <target.crv>` | convert a reveal.js Markdown deck, slide by slide |
-| `upgrade <source...>` | rewrite Carve 0.1 decks and the files they include as Carve 0.2, slide by slide; reports only, unless `--write` |
+| `upgrade <source...>` | rewrite Carve 0.1 decks and the files they include, except those included as code, as Carve 0.2, slide by slide; reports only, unless `--write` |
 
 | Flag | Meaning |
 |---|---|

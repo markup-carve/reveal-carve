@@ -14,6 +14,10 @@
 
 const DIRECTIVE = /^[ \t]*\{\{\s*[^}\n]+?\s*\}\}[ \t]*$/m;
 
+const DEFINITIONS = new Set([
+    'footnote', 'link_reference_definition', 'abbreviation_def', 'snippet_definition', 'citation_definition',
+]);
+
 export class IncludeError extends Error {}
 
 export function hasIncludes(source) {
@@ -55,6 +59,26 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
     const warnings = [];
     const limit = maxDepth || 16;
 
+    /** What a section include selected, as its file spells it, with the definitions it takes from elsewhere in it. */
+    const sectionText = (text, children) => {
+        const bytes = new TextEncoder().encode(text);
+        const slice = (first, last) => new TextDecoder('utf-8', { ignoreBOM: true })
+            .decode(bytes.subarray(first.pos.startOffset, last.pos.endOffset));
+        const definition = ({ type }) => DEFINITIONS.has(type);
+        const blocks = children.filter((node) => !definition(node));
+        const from = blocks[0]?.pos.startOffset;
+        const to = blocks.at(-1)?.pos.endOffset;
+
+        // Behind a quote or list marker the lines carry the container, so the writer has to spell them.
+        if (!blocks.length || (from > 0 && bytes[from - 1] !== 10)) {
+            return null;
+        }
+
+        const outside = children.filter(definition).filter(({ pos: { startOffset: at } }) => at < from || at >= to);
+
+        return [slice(blocks[0], blocks.at(-1)), ...outside.map((node) => slice(node, node))].join('\n\n');
+    };
+
     const expand = (text, file, depth) => {
         const parsed = engine.parseWithDiagnostics(text, {
             includes: { resolver: recording, ...(file ? { file } : {}), ...(maxDepth ? { depth: maxDepth } : {}) },
@@ -79,16 +103,18 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
         for (const node of top) {
             const start = engine.stringOffsetOfByte(text, node.pos.startOffset);
             const end = engine.stringOffsetOfByte(text, node.pos.endOffset);
-            const whole = !node.options || Object.keys(node.options).length === 0;
-            let replacement;
+            const file = answered.get(node.file);
+            let written = Object.keys(node.options ?? {}).length || depth >= limit ? null : file;
+
+            if (written && node.section) {
+                written = sectionText(file, node.children);
+            }
 
             dependencies.push({ id: resolvePath(base, node.file), path: node.path, resolved: true });
 
-            if (whole && answered.has(node.file) && depth < limit) {
-                replacement = expand(answered.get(node.file), node.file, depth + 1).replace(/\n+$/, '');
-            } else {
-                replacement = engine.write({ ...document, children: node.children }).replace(/\n+$/, '');
-            }
+            const replacement = (typeof written === 'string'
+                ? expand(written, node.file, depth + 1)
+                : engine.write({ ...document, children: node.children })).replace(/\n+$/, '');
 
             out += text.slice(at, start) + replacement;
             at = end;
@@ -109,6 +135,13 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
     };
 
     return { source: expand(source, relativeTo(base, from), 0), dependencies, warnings };
+}
+
+/** The includes at or below a node whose file was read, in document order, also those that selected nothing. */
+export function includesOf(node) {
+    const nested = (node.children ?? []).flatMap(includesOf);
+
+    return node.type === 'include' && node.file ? [node, ...nested] : nested;
 }
 
 /** The node an RFC 6901 pointer names. */
