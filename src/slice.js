@@ -573,21 +573,12 @@ export function extractFootnotes(source, definitions = new Map()) {
     return { body: cuts.length ? splitAt(source, cuts).join('') : source, definitions };
 }
 
-// A reference, kept; else a code span within its paragraph, a link target, a comment or an escaped character.
-const NO_REFERENCE = /\[\^[^[\]\n]+\]|\]\([^()\n]*\)|(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)|(?<!\S)%%.*|\\[\s\S]/g;
-
 const withoutBlocks = (text) => splitAt(text, literalSpans(text)).join('\n');
 
-/** `text` without what the engine reads as code or a comment, so only real footnote references are left. */
-export function withoutLiterals(text) {
-    return withoutBlocks(text)
-        .replace(NO_REFERENCE, (match) => (match[0] === '[' || (match[0] === '\\' && match !== '\\[') ? match : match[0] === ']' ? ']' : ''));
-}
-
-/** The names of the definitions `text` refers to, also through another one; `strip` takes out what is no text. */
-export function footnotesOf(text, definitions, strip = withoutBlocks) {
+/** The names of the definitions `text` refers to, also through another one. */
+export function footnotesOf(text, definitions) {
     const referenced = (part) => (part.includes('[^')
-        ? Array.from(strip(part).matchAll(/\[\^([^[\]\n]+)\]/g), (match) => match[1]).filter((id) => definitions.has(id))
+        ? Array.from(withoutBlocks(part).matchAll(/\[\^([^[\]\n]+)\]/g), (match) => match[1]).filter((id) => definitions.has(id))
         : []);
     const needed = new Set(definitions.size ? referenced(text) : []);
 
@@ -616,7 +607,7 @@ export function headingOf(source, options = {}) {
 }
 
 function firstHeading(slide) {
-    const [match] = freeMatches(slide.body, /^(?:#{1,3}|={1,3})\s+(.+)$/);
+    const [match] = freeMatches(slide.body.trimStart(), /^(?:#{1,3}|={1,3})\s+(.+)$/);
 
     return match ? match[1].trim() : '';
 }

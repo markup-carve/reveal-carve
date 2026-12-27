@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { upgrade } from '@markup-carve/carve/upgrade';
 
 import { buildHandout } from '../src/handout.js';
+import { lintSource } from '../src/lint.js';
 import { findMarkdownWriter } from '../src/markdown.js';
 import { deckMinutes, extractFootnotes, headingOf, renderDeck, splitAtHeading } from '../src/slice.js';
 import { upgradeDeck } from '../src/upgrade.js';
@@ -193,7 +194,7 @@ test('a handout without notes tells a reference from code and comments', async (
         buildHandout(`${body}\n\n%% notes\nPrivate[^p]\n\n[^p]: secret ^[secret]`, toMarkdown, { notes: false }),
     );
 
-    for (const body of ['Text %% [^p]', '%%hidden [^p]', 'Code `[^p]`', 'Escaped \\[^p]', '[x](/url "a %% [^p]")']) {
+    for (const body of ['Text %% [^p]', '%%hidden [^p]', 'Code `[^p]`', 'Escaped \\[^p]', '[x](/url "a %% [^p]")', 'A [^q %% b] [^p]', '![^q](/img "a [^p]")']) {
         assert.equal(listed(body), false, body);
     }
 
@@ -219,4 +220,12 @@ test('an indented first line keeps its place, so a comment below it stays closed
 
     assert.doesNotMatch(slide, /Private/);
     assert.match(slide, /Show/);
+});
+
+test('an indented first heading or fence still counts', () => {
+    const lint = (body) => lintSource(`= A\n\n***\n\n${body}`).map(({ code }) => code);
+
+    assert.equal(headingOf('  = Topic\n\nText'), 'Topic');
+    assert.deepEqual(lint(`  = Topic\n\n${'word '.repeat(60)}`), []);
+    assert.deepEqual(lint(`  \`\`\`js\n${'x'.repeat(90)}\n\`\`\``), ['code-too-wide']);
 });

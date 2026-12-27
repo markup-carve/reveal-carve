@@ -11,7 +11,6 @@ import { splitFrontmatter } from './frontmatter-split.js';
 import {
     asListItemText, attachFootnotes, chapterTitles, DEFAULTS, deckMinutes, deckSeparator, extractFootnotes,
     footnotesOf, parseSlide, splitSlidesSource, stripInSlideRuleMarkers, verticalSlides,
-    withoutLiterals,
 } from './slice.js';
 
 /**
@@ -37,15 +36,21 @@ export function buildHandout(source, toMarkdown, options = {}) {
         : slides.map((chunk) => extractFootnotes(chunk, definitions).body);
 
     const parsed = bodies.map((chunk) => parseSlide(chunk, config));
+    // The writer escapes a reference without a definition, so one that reads the same with it is no reference.
+    const written = (text) => extractFootnotes(toMarkdown(text)).body.trim();
+    const referred = (text) => [...footnotesOf(text, definitions)]
+        .filter((id) => written(`${text}\n\n[^${id}]: x\n`) !== written(text));
     // Without the notes, a definition that no visible slide uses may belong to them.
-    const listed = includeNotes ? new Set(definitions.keys()) : new Set(
-        parsed.flatMap((slide) => [...footnotesOf(slide.body, definitions, withoutLiterals)]),
-    );
+    const listed = new Set(includeNotes ? definitions.keys() : parsed.flatMap((slide) => referred(slide.body)));
+
+    if (!includeNotes) {
+        listed.forEach((id) => referred(definitions.get(id).replace(/^.*?\]:/, '')).forEach((nested) => listed.add(nested)));
+    }
+
     const shown = new Map([...listed].map((id) => [id, definitions.get(id)]));
 
-    // The writer escapes a reference without a definition, so each fragment is converted with the
-    // definitions it uses; the document carries them once, at its end. The writer's own definitions,
-    // of inline footnotes, stay with the fragment.
+    // For the same reason each fragment is converted with the definitions it uses; the document carries
+    // them once, at its end. The writer's own definitions, of inline footnotes, stay with the fragment.
     const convert = (text) => {
         const used = config.footnotes === false ? new Set() : footnotesOf(text, shown);
         const markdown = toMarkdown(stripInSlideRuleMarkers(attachFootnotes(text, shown))).trim();
@@ -54,8 +59,8 @@ export function buildHandout(source, toMarkdown, options = {}) {
             return markdown;
         }
 
-        const { body, definitions: written } = extractFootnotes(markdown);
-        const inline = [...written].filter(([id]) => !used.has(id)).map(([, note]) => note);
+        const { body, definitions: own } = extractFootnotes(markdown);
+        const inline = [...own].filter(([id]) => !used.has(id)).map(([, note]) => note);
 
         return [body.trim(), ...inline].join('\n\n');
     };
