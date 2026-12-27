@@ -198,6 +198,15 @@ test('a handout without notes tells a reference from code and comments', async (
         assert.equal(listed(body), false, body);
     }
 
+    assert.doesNotMatch(
+        buildHandout('Show `[^1]` A^[inline]\n\n%% notes\nPrivate[^1]\n\n[^1]: secret', toMarkdown, { notes: false }),
+        /secret/,
+    );
+    assert.doesNotMatch(
+        buildHandout('A\n\n%% notes\nPrivate[^p]\n\n[^p]: secret\n\n***\n\nCode `[^p]`\n\n```\nopen', toMarkdown, { notes: false }),
+        /secret/,
+    );
+
     for (const body of ['See[^p]', '% See [^p]', 'a ` b\n\nSee[^p]\n\nc ` d', '`%% x` See[^p]', 'See[^p](also)', 'See [^q](also [^p])', '`value`%%%\n\n***\n\nSee[^p]', '[x](/url "a %% b") See[^p]']) {
         assert.equal(listed(body), true, body);
     }
@@ -226,6 +235,7 @@ test('an indented first heading or fence still counts', () => {
     const lint = (body) => lintSource(`= A\n\n***\n\n${body}`).map(({ code }) => code);
 
     assert.equal(headingOf('  = Topic\n\nText'), 'Topic');
+    assert.equal(headingOf('  - item\n  %%%\n= Secret\n  %%%\n\n= Real'), 'Real');
     assert.deepEqual(lint(`  = Topic\n\n${'word '.repeat(60)}`), []);
     assert.deepEqual(lint(`  \`\`\`js\n${'x'.repeat(90)}\n\`\`\``), ['code-too-wide']);
 });

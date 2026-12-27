@@ -36,10 +36,16 @@ export function buildHandout(source, toMarkdown, options = {}) {
         : slides.map((chunk) => extractFootnotes(chunk, definitions).body);
 
     const parsed = bodies.map((chunk) => parseSlide(chunk, config));
-    // The writer escapes a reference without a definition, so one that reads the same with it is no reference.
-    const written = (text) => extractFootnotes(toMarkdown(text)).body.trim();
-    const referred = (text) => [...footnotesOf(text, definitions)]
-        .filter((id) => written(`${text}\n\n[^${id}]: x\n`) !== written(text));
+    // The writer escapes a reference without a definition, and nothing else that looks like one. Under names
+    // nobody defines, one conversion therefore tells which definitions `text` uses.
+    const referred = (text) => {
+        const names = [...definitions.keys()].filter((id) => text.includes(`[^${id}]`));
+        const markdown = names.length
+            ? toMarkdown(names.reduce((renamed, id, index) => renamed.replaceAll(`[^${id}]`, `[^unlisted${index}x]`), text))
+            : '';
+
+        return names.filter((_, index) => markdown.includes(`\\[^unlisted${index}x\\]`));
+    };
     // Without the notes, a definition that no visible slide uses may belong to them.
     const listed = new Set(includeNotes ? definitions.keys() : parsed.flatMap((slide) => referred(slide.body)));
 

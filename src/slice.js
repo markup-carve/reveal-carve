@@ -607,7 +607,7 @@ export function headingOf(source, options = {}) {
 }
 
 function firstHeading(slide) {
-    const [match] = freeMatches(slide.body.trimStart(), /^(?:#{1,3}|={1,3})\s+(.+)$/);
+    const [match] = freeMatches(slide.body, /(?:^|(?<![\s\S])[ \t]+)(?:#{1,3}|={1,3})\s+(.+)$/);
 
     return match ? match[1].trim() : '';
 }
