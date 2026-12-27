@@ -43,9 +43,10 @@ export function stopTimer(deck) {
     running.get(deck.getRevealElement())?.stop();
 }
 
-/** Whether this is the current slide of the speaker view, whose address asks for events; the next slide's does not. */
+/** The speaker view asks its current slide for events, after `receiver` in the address, and its next slide not. */
 function isSpeakerSlide(deck) {
-    return Boolean(deck.isSpeakerNotes?.()) && /[?&]postMessageEvents=true/.test(window.location?.search ?? '');
+    return Boolean(deck.isSpeakerNotes?.())
+        && /[?&]receiver(?:&.*)?&postMessageEvents=true/.test(window.location?.search ?? '');
 }
 
 /**
@@ -64,11 +65,11 @@ export function setupTimer(deck, config = {}) {
     }
 
     const parent = element.parentNode || document.body;
-    const slides = [...element.querySelectorAll('.slides > section')].flatMap((section) => {
-        const stack = [...section.children].filter((child) => child.matches('section'));
-
-        return stack.length ? stack : [section];
-    });
+    // Reveal takes hidden slides out only after its plugins have started.
+    const counted = (slide) => slide.matches('section')
+        && (deck.getConfig().showHiddenSlides || slide.getAttribute('data-visibility') !== 'hidden');
+    const slides = [...element.querySelectorAll('.slides > section')].filter(counted).flatMap((section) => (
+        [...section.children].some((child) => child.matches('section')) ? [...section.children].filter(counted) : [section]));
     const planned = slides.reduce((sum, slide) => sum + minutesOf(slide), 0);
 
     if (!planned) {

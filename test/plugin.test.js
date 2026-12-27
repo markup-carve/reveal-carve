@@ -229,3 +229,14 @@ test('converting again keeps one timer, and destroying the plugin stops it', asy
     assert.equal(document.querySelectorAll('.deck-timer').length, 0);
     assert.deepEqual(removed, ['slidechanged', 'slidechanged']);
 });
+
+test('a deck destroyed while it loads starts no timer', async () => {
+    const { document } = setupDom('<section data-carve="a.crv"></section><section data-minutes="5"></section>');
+    globalThis.fetch = async () => ({ ok: true, text: async () => 'A' });
+    const instance = plugin();
+    const loading = instance.init(fakeDeck(document, { carve: { carve: fakeEngine(), timer: 'always' } }));
+
+    instance.destroy();
+    await loading;
+    assert.equal(document.querySelectorAll('.deck-timer').length, 0);
+});

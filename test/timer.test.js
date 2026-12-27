@@ -74,7 +74,7 @@ test('is shown in the speaker view and hidden on the projector', () => {
     // The speaker view asks for events from its current slide, not from its preview of the next one.
     for (const [speaker, postMessageEvents] of [[true, true], [true, false], [false, true]]) {
         const { document, window } = setupDom(PLANNED);
-        window.location = { search: postMessageEvents ? '?receiver&postMessageEvents=true' : '?receiver' };
+        window.location = { search: postMessageEvents ? '?receiver&postMessageEvents=true' : '?postMessageEvents=true&receiver&controls=false' };
         const deck = { ...fakeDeck(document, { postMessageEvents: true }), isSpeakerNotes: () => speaker };
         const timer = setupTimer(deck, { timer: true });
 
@@ -110,4 +110,13 @@ test('another API object of the same deck reaches the running timer', () => {
 
     stopTimer({ ...deck });
     assert.equal(document.querySelectorAll('.deck-timer').length, 0);
+});
+
+test('hidden slides are not part of the plan', () => {
+    const { document } = setupDom('<section><section data-visibility="hidden" data-minutes="10"></section>'
+        + '<section data-minutes="2"></section></section><section data-visibility="hidden" data-minutes="4"></section>');
+    const timer = setupTimer(fakeDeck(document, {}), { timer: true });
+
+    assert.match(timer.element.textContent, /0 \/ 2 min/);
+    timer.stop();
 });

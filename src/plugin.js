@@ -301,7 +301,8 @@ export function ensureFooter(deck, config) {
     parent.insertBefore(footer, element.nextSibling);
 }
 
-async function convert(deck) {
+/** `isAlive` tells whether the deck still runs once the sources and renderers have loaded. */
+async function convert(deck, isAlive = () => true) {
     const hljs = deck.getPlugin?.('highlight')?.hljs;
     if (hljs) {
         registerCarveLanguages(hljs);
@@ -346,6 +347,10 @@ async function convert(deck) {
             getSlidesElement: () => deck.getRevealElement().querySelector('.slides'),
         });
     }
+    if (!isAlive()) {
+        return;
+    }
+
     ensureFooter(deck, config);
     setupTabs(deck, config);
     setupTimer(deck, config);
@@ -362,12 +367,13 @@ const plugin = () => {
         init(deck) {
             started = deck;
 
-            return convert(deck);
+            return convert(deck, () => started === deck);
         },
 
         destroy() {
             if (started) {
                 stopTimer(started);
+                started = null;
             }
         },
 
