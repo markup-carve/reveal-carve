@@ -252,18 +252,22 @@ export function protectCallouts(deck) {
     }));
 
     const restore = () => {
-        for (const { block, markers } of remembered) {
-            if (block.querySelector('.callout')) {
+        // The highlighter repeats a block with line steps next to the original, once for each later step.
+        const copies = remembered.flatMap(({ block, markers }) => (
+            [...block.parentNode.children].filter((child) => child.matches('code')).map((code) => ({ code, markers }))));
+
+        for (const { code, markers } of copies) {
+            if (code.querySelector('.callout')) {
                 continue;
             }
 
-            const runs = textRuns(block);
+            const runs = textRuns(code);
 
             for (const { element, at } of [...markers].reverse()) {
                 const run = runs.find(({ from, to }) => at >= from && at < to);
 
                 if (run) {
-                    placeMarker(run, at, element);
+                    placeMarker(run, at, element.cloneNode(true));
                 }
             }
         }
@@ -361,7 +365,9 @@ const plugin = () => {
         },
 
         destroy() {
-            stopTimer(started);
+            if (started) {
+                stopTimer(started);
+            }
         },
 
         // Exposed through Reveal.getPlugin('carve') so slides added later can be

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import { plannedSeconds, setupTimer } from '../src/timer.js';
+import { plannedSeconds, setupTimer, stopTimer } from '../src/timer.js';
 import { fakeDeck, setupDom, teardownDom } from './helpers/dom.js';
 
 afterEach(teardownDom);
@@ -71,12 +71,13 @@ test('counts the slides inside a vertical stack', () => {
 });
 
 test('is shown in the speaker view and hidden on the projector', () => {
-    for (const speaker of [true, false]) {
+    // The speaker view asks for events from its current slide, not from its preview of the next one.
+    for (const [speaker, postMessageEvents] of [[true, true], [true, false], [false, true]]) {
         const { document } = setupDom(PLANNED);
-        const deck = { ...fakeDeck(document, {}), isSpeakerNotes: () => speaker };
+        const deck = { ...fakeDeck(document, { postMessageEvents }), isSpeakerNotes: () => speaker };
         const timer = setupTimer(deck, { timer: true });
 
-        assert.equal(timer.element.classList.contains('deck-timer-always'), speaker);
+        assert.equal(timer.element.classList.contains('deck-timer-always'), speaker && postMessageEvents);
         timer.stop();
     }
 });
@@ -96,4 +97,16 @@ test('a timer that is started again keeps its clock', () => {
     } finally {
         Date.now = realNow;
     }
+});
+
+test('another API object of the same deck reaches the running timer', () => {
+    const { document } = setupDom(PLANNED);
+    const deck = fakeDeck(document, {});
+
+    setupTimer(deck, { timer: true });
+    setupTimer({ ...deck }, { timer: true });
+    assert.equal(document.querySelectorAll('.deck-timer').length, 1);
+
+    stopTimer({ ...deck });
+    assert.equal(document.querySelectorAll('.deck-timer').length, 0);
 });

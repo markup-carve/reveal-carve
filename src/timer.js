@@ -35,11 +35,17 @@ export function plannedSeconds(slides, upTo) {
     return elapsed;
 }
 
+// By reveal element: reveal hands plugins another API object than the page has.
 const running = new WeakMap();
 
 /** Stop the timer of a deck, if it has one. */
 export function stopTimer(deck) {
-    running.get(deck)?.stop();
+    running.get(deck.getRevealElement())?.stop();
+}
+
+/** Whether this is the current slide of the speaker view; its preview of the next slide does not ask for events. */
+function isSpeakerSlide(deck) {
+    return Boolean(deck.isSpeakerNotes?.() && deck.getConfig().postMessageEvents);
 }
 
 /**
@@ -49,14 +55,14 @@ export function stopTimer(deck) {
  * @param {object} config the `carve` config block
  */
 export function setupTimer(deck, config = {}) {
-    const started = running.get(deck)?.started ?? Date.now();
+    const element = deck.getRevealElement();
+    const started = running.get(element)?.started ?? Date.now();
     stopTimer(deck);
 
     if (!config.timer) {
         return null;
     }
 
-    const element = deck.getRevealElement();
     const parent = element.parentNode || document.body;
     const slides = [...element.querySelectorAll('.slides > section')].flatMap((section) => {
         const stack = [...section.children].filter((child) => child.matches('section'));
@@ -75,7 +81,7 @@ export function setupTimer(deck, config = {}) {
 
     // The speaker view is a separate window that copies the deck; showing the
     // timer only there keeps it off the projector.
-    if (config.timer === 'always' || deck.isSpeakerNotes?.()) {
+    if (config.timer === 'always' || isSpeakerSlide(deck)) {
         box.classList.add('deck-timer-always');
     }
 
@@ -103,10 +109,10 @@ export function setupTimer(deck, config = {}) {
             clearInterval(handle);
             deck.off?.('slidechanged', tick);
             box.remove();
-            running.delete(deck);
+            running.delete(element);
         },
     };
-    running.set(deck, timer);
+    running.set(element, timer);
 
     return timer;
 }

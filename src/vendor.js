@@ -10,6 +10,7 @@
 import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const projectRequire = () => createRequire(join(process.cwd(), 'package.json'));
@@ -29,7 +30,7 @@ export const VENDORABLE = [
         from: '@markup-carve/carve/package.json',
         copy: [{ source: 'dist/carve.iife.min.js', target: 'carve.iife.min.js' }],
         // The engine's own bundle has no standard extensions; this package's does.
-        preferred: new URL('../dist/carve.iife.min.js', import.meta.url).pathname,
+        preferred: fileURLToPath(new URL('../dist/carve.iife.min.js', import.meta.url)),
         what: 'the Carve engine, for decks rendered in the browser',
     },
     {
@@ -37,7 +38,7 @@ export const VENDORABLE = [
         // the bundle; every deck needs the stylesheet.
         name: '@markup-carve/reveal-carve',
         from: '@markup-carve/reveal-carve/package.json',
-        self: new URL('..', import.meta.url).pathname,
+        self: fileURLToPath(new URL('..', import.meta.url)),
         copy: [
             { source: 'dist/reveal-carve.js', target: 'reveal-carve.js' },
             { source: 'dist/reveal-carve.css', target: 'reveal-carve.css' },

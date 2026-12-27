@@ -182,6 +182,22 @@ test('a callout badge returns to its own place after highlighting', () => {
     );
 });
 
+test('a callout badge returns to every step of a block with line steps', () => {
+    const { document } = setupDom(callouts(`a = 1\nb = 2 ${badge(1)}`));
+    const deck = fakeDeck(document);
+    const block = document.querySelector('code');
+
+    protectCallouts(deck);
+    block.innerHTML = 'a = 1\nb = 2 1';
+    block.after(block.cloneNode(true), block.cloneNode(true));
+    deck.emit('ready');
+
+    assert.deepEqual(
+        [...document.querySelectorAll('code')].map((code) => code.innerHTML),
+        Array(3).fill(`a = 1\nb = 2 ${badge(1)}`),
+    );
+});
+
 test('a callout badge returns to a numbered block, which has no line breaks', () => {
     const { document } = setupDom(callouts(`a = 1\n\nb = 2 ${badge(1)}`));
     const deck = fakeDeck(document);
