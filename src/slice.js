@@ -693,9 +693,9 @@ function agendaSlides(chunk, chunks, config) {
 
     for (let start = 0; start < entries.length; start += perSlide) {
         const page = entries.slice(start, start + perSlide);
-        const body = start === 0 ? chunk.trimEnd() : `${continuationOf(chunk, config)}`;
+        const text = start === 0 ? chunk : continuationOf(chunk, config);
 
-        pages.push(`${body}\n\n{.toc-list${columns}}\n${page.map((entry) => `- ${entry}`).join('\n')}\n`);
+        pages.push(withList(text, `{.toc-list${columns}}\n${page.map((entry) => `- ${entry}`).join('\n')}\n`, config));
     }
 
     return pages;
@@ -728,7 +728,15 @@ function chapterAgenda(chunk, chunks, config) {
         ([title, minutes]) => (minutes ? `${asListItemText(title)} [${minutes} min]` : asListItemText(title)),
     );
 
-    return [`${chunk.trimEnd()}\n\n{.toc-list}\n${entries.map((entry) => `- ${entry}`).join('\n')}\n`];
+    return [withList(chunk, `{.toc-list}\n${entries.map((entry) => `- ${entry}`).join('\n')}\n`, config)];
+}
+
+/** `chunk` with an agenda list at the end of its body, above the speaker notes. */
+function withList(chunk, list, config) {
+    const [notes] = freeMatches(chunk, config.notesDirective);
+    const end = notes?.index ?? chunk.length;
+
+    return `${chunk.slice(0, end).trimEnd()}\n\n${list}${notes ? `\n${chunk.slice(end)}` : ''}`;
 }
 
 /**
