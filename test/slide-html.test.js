@@ -106,6 +106,15 @@ test('a link to an id of the author stays, next to a footnote with the same numb
     assert.ok(page.querySelector('#fn22'));
 });
 
+test('a heading that reads like a footnote id keeps it to itself', () => {
+    const page = deck('B[^x]\n\n***\n\n= fn1\n\n***\n\nC[^x]\n\n[^x]: `role="doc-endnotes"`');
+    const refs = [...page.querySelectorAll('[role="doc-noteref"]')];
+
+    assert.equal(page.querySelector('#fn1').localName, 'h1');
+    assert.ok(refs.every((ref) => page.querySelectorAll(ref.getAttribute('href')).length === 1));
+    assert.ok(refs.every((ref) => page.querySelector(ref.getAttribute('href')).localName === 'li'));
+});
+
 test('a slide body and its notes keep their footnotes apart', () => {
     const page = deck('A[^x]\n\n%% notes\nS[^x]\n\n[^x]: X');
     const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);

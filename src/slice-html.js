@@ -340,8 +340,8 @@ const NUMBERED = '(?:fn|fnref)\\d+(?:-\\d+)?|tabs-\\d+(?:-\\d+)?|codegroup-\\d+(
 // The elements that carry or point at one, and the attributes that do.
 const NUMBERED_TAG = new RegExp(`<(a|li|input|label)\\b[^>]*?"#?(?:${NUMBERED})"[^>]*>`, 'g');
 const NUMBERED_USE = new RegExp(`(\\s(?:(?:id|name|for)="|href="#))(${NUMBERED})"`, 'g');
-// The same ids, bare or prefixed, as an author may write them: `{#fn1}` or `id="fn1"`.
-const AUTHORED_ID = new RegExp(`(?:\\{[^{}\\n]*?#|\\bid=["']?)((?:s\\d+-)?(?:${NUMBERED}))(?![\\w-])`, 'g');
+// The same ids, bare or prefixed, as an author may write them: `{#fn1}`, `id="fn1"` or a heading `= fn1`.
+const AUTHORED_ID = new RegExp(`(?:^[ \\t]*[=#]{1,6}[ \\t]+|\\{[^{}\\n]*?#|\\bid=["']?)((?:s\\d+-)?(?:${NUMBERED}))(?![\\w-])`, 'gm');
 
 /** What `uniqueIds` shares between the fragments of a page: its ids, and those its Carve `source` seems to write. */
 export function pageIds(source, used = []) {
@@ -357,7 +357,7 @@ export function pageIds(source, used = []) {
  * @param {{ used: Set<string>, next: number }} ids from `pageIds`
  */
 export function uniqueIds(html, ids) {
-    const notes = html.lastIndexOf('role="doc-endnotes"');
+    const notes = html.search(/<[a-z]+\b[^>]*\srole="doc-endnotes"/);
     const generated = (tag, name, offset) => {
         switch (name) {
             case 'a': return /\srole="doc-(?:noteref|backlink)"/.test(tag);
@@ -365,20 +365,27 @@ export function uniqueIds(html, ids) {
             default: return name === 'label' || tag.includes(' type="radio"');
         }
     };
-    const own = Array.from(html.matchAll(NUMBERED_TAG))
+    const own = new Set(Array.from(html.matchAll(NUMBERED_TAG))
         .filter(({ 0: tag, 1: name, index }) => generated(tag, name, index))
-        .flatMap(([tag]) => / id="([^"]+)"/.exec(tag)?.[1] ?? []);
+        .flatMap(([tag]) => / id="([^"]+)"/.exec(tag)?.[1] ?? []));
+
     let prefix = '';
 
-    while (own.some((id) => ids.used.has(prefix + id))) {
+    while ([...own].some((id) => ids.used.has(prefix + id))) {
         prefix = `s${ids.next}-`;
         ids.next += 1;
     }
 
     own.forEach((id) => ids.used.add(prefix + id));
 
-    return prefix
-        ? html.replace(NUMBERED_TAG, (tag, name, offset) => (
-            generated(tag, name, offset) ? tag.replace(NUMBERED_USE, `$1${prefix}$2"`) : tag))
-        : html;
+    if (!prefix) {
+        return html;
+    }
+
+    // The radios of a group share its name, which is the start of their ids.
+    const renamed = new Set([...own, ...Array.from(own, (id) => id.replace(/^(tabs-\d+|codegroup-\d+).*/, '$1'))]);
+
+    return html.replace(NUMBERED_TAG, (tag, name, offset) => (generated(tag, name, offset)
+        ? tag.replace(NUMBERED_USE, (use, attribute, id) => (renamed.has(id) ? `${attribute}${prefix}${id}"` : use))
+        : tag));
 }
