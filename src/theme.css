@@ -852,8 +852,8 @@
     color: inherit;
 }
 
-/* Speaker timer. Hidden on the projector, shown in the speaker view, which
-   reveal marks with a class on its own copy of the deck. */
+/* Speaker timer. Hidden on the projector; the plugin marks it as shown in the
+   speaker view. */
 .deck-timer {
     position: fixed;
     top: 12px;

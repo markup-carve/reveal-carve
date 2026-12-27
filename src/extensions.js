@@ -127,11 +127,20 @@ const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').r
  * to a plain code block without one (C2-X-061), which no page script draws. The
  * deck draws diagrams on the page in both modes, so this build function writes
  * the source text into the element the engine wraps it in, as interactive mode
- * does. The engine calls it only in static mode (C2-X-052); a build function
- * the deck passes itself wins.
+ * does. A `math` fence works the same way, with the delimiters KaTeX reads. The
+ * engine calls it only in static mode (C2-X-052); a build function the deck
+ * passes itself wins.
  */
 function withPageBuild(name, options) {
-    if (!DIAGRAMS.has(name) || options.build !== undefined) {
+    if (options.build !== undefined) {
+        return options;
+    }
+
+    if (name === 'mathBlock') {
+        return { ...options, build: (source) => `\\[${escapeHtml(source)}\\]` };
+    }
+
+    if (!DIAGRAMS.has(name)) {
         return options;
     }
 

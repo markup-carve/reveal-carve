@@ -95,37 +95,20 @@ export function readRenderers(source) {
         }
     }
 
-    const reveal = /^reveal[ \t]*:[ \t]*$/m.exec(block);
-
-    if (!reveal) {
-        return [];
-    }
-
-    // The block under `reveal:`, up to the next line that starts at column one.
-    const body = block.slice(reveal.index + reveal[0].length).split('\n');
-    const indented = [];
-
-    for (const line of body) {
-        if (line.trim() && !/^\s/.test(line)) {
-            break;
-        }
-
-        indented.push(line);
-    }
-
-    const inline = /^\s*renderers[ \t]*:[ \t]*\[([^\]]*)\]/m.exec(indented.join('\n'));
+    const settings = revealBlock(block);
+    const inline = /^\s*renderers[ \t]*:[ \t]*\[([^\]]*)\]/m.exec(settings);
 
     if (inline) {
         return [...new Set(inline[1].split(',').map((name) => name.trim().replace(/['"]/g, '')).filter(Boolean))];
     }
 
-    const list = /^(\s*)renderers[ \t]*:[ \t]*$/m.exec(indented.join('\n'));
+    const list = /^(\s*)renderers[ \t]*:[ \t]*$/m.exec(settings);
 
     if (!list) {
         return [];
     }
 
-    const after = indented.join('\n').slice(list.index + list[0].length).split('\n');
+    const after = settings.slice(list.index + list[0].length).split('\n');
     const names = [];
 
     for (const line of after) {
@@ -161,19 +144,15 @@ export function readLegacyDashSeparator(source) {
     if (format !== 'yaml') {
         return false;
     }
-    const reveal = /^reveal[ \t]*:[ \t]*$/m.exec(block);
-    if (!reveal) {
-        return false;
-    }
-    const lines = block.slice(reveal.index + reveal[0].length).split('\n');
-    for (const line of lines) {
-        if (line.trim() && !/^\s/.test(line)) {
-            break;
-        }
-        if (/^\s+legacyDashSeparator[ \t]*:[ \t]*true[ \t]*$/.test(line)) {
-            return true;
-        }
-    }
 
-    return false;
+    return /^\s+legacyDashSeparator[ \t]*:[ \t]*true[ \t]*$/m.test(revealBlock(block));
+}
+
+/** The indented lines under `reveal:`, without YAML comments and carriage returns. */
+function revealBlock(block) {
+    const lines = block.split(/\r?\n/).map((line) => line.replace(/(?:^|[ \t])#.*$/, ''));
+    const start = lines.findIndex((line) => /^reveal[ \t]*:[ \t]*$/.test(line)) + 1;
+    const end = lines.findIndex((line, index) => index >= start && /^\S/.test(line));
+
+    return start ? lines.slice(start, end === -1 ? undefined : end).join('\n') : '';
 }

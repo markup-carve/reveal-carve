@@ -1,3 +1,4 @@
+/* global TextDecoder, TextEncoder, URL */
 /**
  * Vendoring: the files a deck loads, copied next to the deck.
  *
@@ -7,11 +8,13 @@
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 
+import { DEFAULT_EXTENSIONS } from '../src/extensions.js';
 import { vendorAssets, VENDORABLE } from '../src/vendor.js';
 
 // The plugin vendors its own bundle, which only exists after a build. A fresh
@@ -73,4 +76,19 @@ test('vendoring twice is not an error', needsBuild, () => {
 
     assert.equal(second.missing.length, 0);
     assert.ok(existsSync(join(dir, 'reveal-carve.css')));
+});
+
+test('the vendored engine carries the standard extensions', needsBuild, () => {
+    const dir = target();
+
+    vendorAssets(dir, { only: ['@markup-carve/carve'] });
+    const engine = runInNewContext(`${readFileSync(join(dir, 'carve.iife.min.js'), 'utf8')};carve`, {
+        TextDecoder, TextEncoder, URL,
+    });
+
+    assert.match(engine.render('= Deck'), /<h1/);
+
+    for (const name of DEFAULT_EXTENSIONS.filter((entry) => entry !== 'tabs')) {
+        assert.equal(typeof engine[name], 'function', name);
+    }
 });

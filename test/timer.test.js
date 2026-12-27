@@ -58,3 +58,42 @@ test('stays away when no slide carries a plan', () => {
 
     assert.equal(setupTimer(fakeDeck(document, {}), { timer: true }), null);
 });
+
+test('counts the slides inside a vertical stack', () => {
+    const { document } = setupDom('<section><section data-minutes="1"></section><section data-minutes="2"></section></section>');
+    const deck = fakeDeck(document, {});
+    deck.getCurrentSlide = () => document.querySelectorAll('.slides section section')[1];
+
+    const timer = setupTimer(deck, { timer: true });
+
+    assert.match(timer.element.textContent, /0 \/ 3 min\s+\+3:00/);
+    timer.stop();
+});
+
+test('is shown in the speaker view and hidden on the projector', () => {
+    for (const speaker of [true, false]) {
+        const { document } = setupDom(PLANNED);
+        const deck = { ...fakeDeck(document, {}), isSpeakerNotes: () => speaker };
+        const timer = setupTimer(deck, { timer: true });
+
+        assert.equal(timer.element.classList.contains('deck-timer-always'), speaker);
+        timer.stop();
+    }
+});
+
+test('a timer that is started again keeps its clock', () => {
+    const { document } = setupDom(PLANNED);
+    const deck = fakeDeck(document, {});
+    const realNow = Date.now;
+    const first = setupTimer(deck, { timer: true });
+
+    Date.now = () => realNow() + 10 * 60 * 1000;
+    try {
+        assert.equal(setupTimer(deck, { timer: true }).started, first.started);
+        assert.match(document.querySelector('.deck-timer').textContent, /^10 \//);
+        setupTimer(deck, {});
+        assert.equal(document.querySelectorAll('.deck-timer').length, 0);
+    } finally {
+        Date.now = realNow;
+    }
+});

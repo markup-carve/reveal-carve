@@ -83,7 +83,7 @@ them.
 | `--include-root DIR` | directory includes may not escape |
 | `--no-includes` | leave `{{ path }}` as literal text |
 | `--slides-only` | write the sections without a page around them |
-| `--static` | Carve's static mode: tabs and code groups unfolded; diagrams are still drawn on the page |
+| `--static` | Carve's static mode: tabs and code groups unfolded; diagrams and math are still drawn on the page |
 | `--strict` | fail the build instead of rendering an error slide |
 | `--version MARKER` | stamp asset URLs, so a publish is not cached |
 | `--budget N` | `agenda` fails over N planned minutes |
@@ -199,8 +199,9 @@ Reveal.initialize({
 });
 ```
 
-`carve: { engine }` passes an engine in; without it the plugin takes
-`window.carve`, the browser bundle the Carve package ships.
+`carve: { engine }` (or `carve: { carve }`) passes an engine in; without it the
+plugin takes `window.carve`. `dist/carve.iife.min.js` of this package, which
+`vendor` copies, is the engine with its standard extensions.
 
 Per section, `data-carve="file.crv"`, `data-separator`,
 `data-separator-vertical`, `data-separator-notes`, `data-split-at-heading`,

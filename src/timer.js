@@ -35,18 +35,34 @@ export function plannedSeconds(slides, upTo) {
     return elapsed;
 }
 
+const running = new WeakMap();
+
+/** Stop the timer of a deck, if it has one. */
+export function stopTimer(deck) {
+    running.get(deck)?.stop();
+}
+
 /**
+ * Start the timer of a deck. One that already runs is replaced and keeps its clock.
+ *
  * @param {object} deck reveal instance
  * @param {object} config the `carve` config block
  */
 export function setupTimer(deck, config = {}) {
+    const started = running.get(deck)?.started ?? Date.now();
+    stopTimer(deck);
+
     if (!config.timer) {
         return null;
     }
 
     const element = deck.getRevealElement();
     const parent = element.parentNode || document.body;
-    const slides = [...element.querySelectorAll('.slides > section')];
+    const slides = [...element.querySelectorAll('.slides > section')].flatMap((section) => {
+        const stack = [...section.children].filter((child) => child.matches('section'));
+
+        return stack.length ? stack : [section];
+    });
     const planned = slides.reduce((sum, slide) => sum + minutesOf(slide), 0);
 
     if (!planned) {
@@ -59,13 +75,11 @@ export function setupTimer(deck, config = {}) {
 
     // The speaker view is a separate window that copies the deck; showing the
     // timer only there keeps it off the projector.
-    if (config.timer === 'always') {
+    if (config.timer === 'always' || deck.isSpeakerNotes?.()) {
         box.classList.add('deck-timer-always');
     }
 
     parent.appendChild(box);
-
-    const started = Date.now();
 
     const tick = () => {
         const index = slides.indexOf(deck.getCurrentSlide?.() || slides[0]);
@@ -81,12 +95,18 @@ export function setupTimer(deck, config = {}) {
     const handle = setInterval(tick, 1000);
     deck.on?.('slidechanged', tick);
 
-    return {
+    const timer = {
         element: box,
+        started,
         tick,
         stop() {
             clearInterval(handle);
+            deck.off?.('slidechanged', tick);
             box.remove();
+            running.delete(deck);
         },
     };
+    running.set(deck, timer);
+
+    return timer;
 }
