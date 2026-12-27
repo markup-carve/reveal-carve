@@ -51,10 +51,9 @@ export const CODE_ATTRIBUTES = [
 ];
 
 export function moveCodeAttributes(html, names = CODE_ATTRIBUTES) {
-    return html.replace(/<pre([^>]*)>(\s*)<code([^>]*)>/g, (match, preAttrs, gap, codeAttrs, offset) => {
+    return html.replace(/(<figure([^>]*)>\s*)?<pre([^>]*)>(\s*)<code([^>]*)>/g, (match, figure = '', figureAttrs = '', preAttrs, gap, codeAttrs) => {
         let remaining = preAttrs;
         let moved = '';
-        const figureAttrs = html.slice(0, offset).match(/<figure([^>]*)>\s*$/)?.[1] ?? '';
         const sourceAttrs = `${figureAttrs} ${preAttrs}`;
 
         const attribute = (raw, name) => raw.match(new RegExp(`\\s${name}="([^"]*)"`, 'i'))?.[1];
@@ -74,12 +73,12 @@ export function moveCodeAttributes(html, names = CODE_ATTRIBUTES) {
         }
         for (const name of ['data-line-numbers', 'data-ln-start-from']) {
             if (hasAttribute(figureAttrs, name) && !hasAttribute(preAttrs, name) && !hasAttribute(codeAttrs, name)) {
-                moved += figureAttrs.match(new RegExp(`\\s${name}(?:="[^"]*")?`, 'i'))?.[0] ?? '';
+                moved += figureAttrs.match(new RegExp(`\\s${name}(?:="[^"]*")?(?=\\s|$)`, 'i'))?.[0] ?? '';
             }
         }
 
         for (const name of names) {
-            const pattern = new RegExp(`\\s${name}(="[^"]*")?`, 'i');
+            const pattern = new RegExp(`\\s${name}(="[^"]*")?(?=\\s|$)`, 'i');
             const found = remaining.match(pattern);
 
             if (found) {
@@ -88,7 +87,7 @@ export function moveCodeAttributes(html, names = CODE_ATTRIBUTES) {
             }
         }
 
-        return moved ? `<pre${remaining}>${gap}<code${moved}${codeAttrs}>` : match;
+        return moved ? `${figure}<pre${remaining}>${gap}<code${moved}${codeAttrs}>` : match;
     });
 }
 
@@ -106,34 +105,43 @@ export function moveCodeAttributes(html, names = CODE_ATTRIBUTES) {
  * is one step", and hijacking it would take away a control the author has.
  */
 export function animateListItems(html, options = {}) {
-    return html.replace(/<(ul|ol)([^>]*)>([\s\S]*?)<\/\1>/g, (match, tag, attrs, body) => {
-        const marked = /class="[^"]*\bfragments\b/.test(attrs);
+    if (!options.all && !/\bfragments\b/.test(html)) {
+        return html;
+    }
 
-        if (!marked && !options.all) {
-            return match;
-        }
+    // The lists open at this point, each with whether its items get a step.
+    const open = [];
 
-        // A list the author already marked as a single fragment keeps that meaning.
-        if (!marked && /class="[^"]*\bfragment\b/.test(attrs)) {
-            return match;
-        }
-
-        const withoutFragment = attrs
-            .replace(/\s*class="([^"]*)"/, (_, classes) => {
-                const rest = classes.split(/\s+/).filter((name) => name && name !== 'fragments');
-
-                return rest.length ? ` class="${rest.join(' ')}"` : '';
-            });
-
-        const items = body.replace(/<li(\s[^>]*)?>/g, (openTag, itemAttrs = '') => {
-            if (/class="/.test(openTag)) {
-                return openTag.replace(/class="([^"]*)"/, 'class="$1 fragment"');
+    return html.replace(/<(\/?)(ul|ol|li)\b([^>]*)>/g, (tag, closing, name, attrs) => {
+        if (name === 'li') {
+            if (closing || !open.at(-1)) {
+                return tag;
             }
 
-            return `<li class="fragment"${itemAttrs || ''}>`;
-        });
+            return /class="/.test(attrs)
+                ? tag.replace(/class="([^"]*)"/, 'class="$1 fragment"')
+                : `<li class="fragment"${attrs}>`;
+        }
 
-        return `<${tag}${withoutFragment}>${items}</${tag}>`;
+        if (closing) {
+            open.pop();
+
+            return tag;
+        }
+
+        const classes = /\sclass="([^"]*)"/.exec(attrs)?.[1].split(/\s+/) ?? [];
+        const marked = classes.includes('fragments');
+
+        // A list the author already marked as a single fragment keeps that meaning.
+        open.push(marked || (!classes.includes('fragment') && (open.at(-1) ?? Boolean(options.all))));
+
+        if (!marked) {
+            return tag;
+        }
+
+        const rest = classes.filter((entry) => entry && entry !== 'fragments').join(' ');
+
+        return `<${name}${attrs.replace(/\s*class="[^"]*"/, rest ? ` class="${rest}"` : '')}>`;
     });
 }
 
@@ -222,7 +230,8 @@ function matchingCloseTag(html, from) {
  * `<pre class="mermaid"><code class="language-mermaid">`, with the arrows
  * escaped. Mermaid then reports a syntax error instead of drawing, which is how
  * a printed handout ends up with a picture of an error message. Unwrapping the
- * code element and decoding the entities gives the renderer what it expects.
+ * code element gives the renderer what it expects; the text stays escaped, so
+ * a `<b>` in a label reaches the renderer as text and not as an element.
  */
 export const DIAGRAM_CLASSES = [
     'mermaid',
@@ -239,17 +248,7 @@ export function flattenDiagramFences(html, classes = DIAGRAM_CLASSES) {
         'g',
     );
 
-    return html.replace(pattern, (match, attrs, body) => {
-        const decoded = body
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>')
-            .replace(/&quot;/g, '"')
-            .replace(/&#39;/g, "'")
-            .replace(/&amp;/g, '&')
-            .trimEnd();
-
-        return `<pre${attrs}>${decoded}</pre>`;
-    });
+    return html.replace(pattern, (match, attrs, body) => `<pre${attrs}>${body.trimEnd()}</pre>`);
 }
 
 /**
@@ -260,6 +259,11 @@ export function flattenDiagramFences(html, classes = DIAGRAM_CLASSES) {
  * shows raw JSON. This puts the shape back.
  */
 export const DATA_CLASSES = ['chart', 'vega-lite'];
+
+/** JSON for a script element, which a `</` or `<!--` inside a string would end or reopen. */
+export function scriptJson(json) {
+    return json.replace(/<\//g, '<\\/').replace(/<!--/g, '<\\u0021--');
+}
 
 export function restoreDataFences(html, classes = DATA_CLASSES) {
     const pattern = new RegExp(
@@ -277,7 +281,7 @@ export function restoreDataFences(html, classes = DATA_CLASSES) {
             .trim();
 
         return `<div class="${name}" role="img" aria-label="${name}">`
-            + `<script type="application/json">${json}</script></div>`;
+            + `<script type="application/json">${scriptJson(json)}</script></div>`;
     });
 }
 
@@ -324,4 +328,34 @@ export function keepInlineCodeMarkup(html) {
 
         return `<code data-noescape${attrs}>${body}</code>`;
     });
+}
+
+// The ids the engine numbers from one in every render: footnotes, tab groups and code groups.
+const NUMBERED = '(?:fn|fnref)\\d+(?:-\\d+)?|tabs-\\d+(?:-\\d+)?|codegroup-\\d+(?:-tab-\\d+)?';
+const NUMBERED_ID = new RegExp(`\\sid="(${NUMBERED})"`, 'g');
+const NUMBERED_USE = new RegExp(`(\\s(?:id|name|for|href|aria-[a-z]+)="#?)(${NUMBERED})"`, 'g');
+
+/**
+ * Keep the engine's numbered ids unique in a page made of many renders. A
+ * fragment whose ids are taken gets a prefix on all of them and on what points
+ * at them, so its references stay on its own slide.
+ *
+ * @param {string} html
+ * @param {{ used: Set<string>, next: number }} ids the page's ids, shared by its fragments
+ */
+export function uniqueIds(html, ids) {
+    // An id quoted in a code sample counts too; that only makes a prefix more likely.
+    const own = Array.from(html.matchAll(NUMBERED_ID), (match) => match[1]);
+    let prefix = '';
+
+    while (own.some((id) => ids.used.has(prefix + id))) {
+        prefix = `s${ids.next}-`;
+        ids.next += 1;
+    }
+
+    own.forEach((id) => ids.used.add(prefix + id));
+
+    return prefix
+        ? html.replace(/<[a-z][^>]*>/g, (tag) => tag.replace(NUMBERED_USE, `$1${prefix}$2"`))
+        : html;
 }

@@ -7,6 +7,8 @@
  * and the same spelling works in the browser and in the build step.
  */
 
+import { scriptJson } from './slice-html.js';
+
 /**
  * Extensions that produce markup a page must then activate with a renderer of
  * its own (Mermaid, Vega and friends ship their own JavaScript).
@@ -146,7 +148,7 @@ function withPageBuild(name, options) {
 
     // chart and vegaLite read their spec from a JSON script element, escaped as interactive mode escapes it.
     const build = JSON_DIAGRAMS.has(name)
-        ? (source) => `<script type="application/json">${source.replace(/<\//g, '<\\/').replace(/<!--/g, '<\\u0021--')}</script>`
+        ? (source) => `<script type="application/json">${scriptJson(source)}</script>`
         : escapeHtml;
 
     return { ...options, build };
@@ -276,7 +278,7 @@ export function carveRenderer(engine, bundles, options = {}) {
  * `tabs-radio`, `tabs-label` and `tabs-panel`, so those are added.
  */
 export function themeTabs(html) {
-    if (!html.includes('class="tabs"')) {
+    if (!/class="(?:[^"]*\s)?tabs[\s"]/.test(html)) {
         return html;
     }
 

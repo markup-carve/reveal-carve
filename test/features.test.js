@@ -444,7 +444,7 @@ test('a static-mode diagram fence is handed to its renderer as text', () => {
         '<pre class="mermaid"><code class="language-mermaid">graph LR\n  A --&gt; B\n</code></pre>',
     );
 
-    assert.equal(html, '<pre class="mermaid">graph LR\n  A --> B</pre>');
+    assert.equal(html, '<pre class="mermaid">graph LR\n  A --&gt; B</pre>');
 });
 
 test('an ordinary code block is not touched', () => {

@@ -315,6 +315,10 @@ async function convert(deck, isAlive = () => true) {
     // The engine is only needed when there is Carve to render. A deck built
     // ahead of time can still load this plugin for the footer and the tabs.
     const renderers = new Set();
+    const ids = {
+        used: new Set(Array.from(deck.getRevealElement().querySelectorAll('[id]'), (element) => element.id)),
+        next: 2,
+    };
 
     for (const section of sections) {
         // The full parser stays in the build step. The browser reads the
@@ -328,7 +332,7 @@ async function convert(deck, isAlive = () => true) {
             ...config,
             legacyDashSeparator: config.legacyDashSeparator ?? readLegacyDashSeparator(text),
         };
-        const html = renderDeck(entry.source, render, readOptions(section, deckConfig)).join('\n');
+        const html = renderDeck(entry.source, render, { ...readOptions(section, deckConfig), ids }).join('\n');
         const replacement = document.createElement('div');
         replacement.innerHTML = html;
 

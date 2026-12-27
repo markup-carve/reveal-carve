@@ -475,7 +475,8 @@
 
 /* In css mode the engine emits every radio and label first and the panels
    after them, so a panel is not the sibling of its own label. The checked radio
-   is matched by position instead: panel three belongs to radio three. */
+   is matched by position instead: panel three belongs to radio three. CSS
+   cannot compare positions, so the pairs are listed, up to twenty. */
 .reveal .tabs .tabs-panel,
 .reveal .code-group .code-group-panel {
     display: none;
@@ -487,12 +488,40 @@
 .reveal .tabs:has(.tabs-radio:nth-of-type(4):checked) .tabs-panel:nth-of-type(4),
 .reveal .tabs:has(.tabs-radio:nth-of-type(5):checked) .tabs-panel:nth-of-type(5),
 .reveal .tabs:has(.tabs-radio:nth-of-type(6):checked) .tabs-panel:nth-of-type(6),
+.reveal .tabs:has(.tabs-radio:nth-of-type(7):checked) .tabs-panel:nth-of-type(7),
+.reveal .tabs:has(.tabs-radio:nth-of-type(8):checked) .tabs-panel:nth-of-type(8),
+.reveal .tabs:has(.tabs-radio:nth-of-type(9):checked) .tabs-panel:nth-of-type(9),
+.reveal .tabs:has(.tabs-radio:nth-of-type(10):checked) .tabs-panel:nth-of-type(10),
+.reveal .tabs:has(.tabs-radio:nth-of-type(11):checked) .tabs-panel:nth-of-type(11),
+.reveal .tabs:has(.tabs-radio:nth-of-type(12):checked) .tabs-panel:nth-of-type(12),
+.reveal .tabs:has(.tabs-radio:nth-of-type(13):checked) .tabs-panel:nth-of-type(13),
+.reveal .tabs:has(.tabs-radio:nth-of-type(14):checked) .tabs-panel:nth-of-type(14),
+.reveal .tabs:has(.tabs-radio:nth-of-type(15):checked) .tabs-panel:nth-of-type(15),
+.reveal .tabs:has(.tabs-radio:nth-of-type(16):checked) .tabs-panel:nth-of-type(16),
+.reveal .tabs:has(.tabs-radio:nth-of-type(17):checked) .tabs-panel:nth-of-type(17),
+.reveal .tabs:has(.tabs-radio:nth-of-type(18):checked) .tabs-panel:nth-of-type(18),
+.reveal .tabs:has(.tabs-radio:nth-of-type(19):checked) .tabs-panel:nth-of-type(19),
+.reveal .tabs:has(.tabs-radio:nth-of-type(20):checked) .tabs-panel:nth-of-type(20),
 .reveal .code-group:has(.code-group-radio:nth-of-type(1):checked) .code-group-panel:nth-of-type(1),
 .reveal .code-group:has(.code-group-radio:nth-of-type(2):checked) .code-group-panel:nth-of-type(2),
 .reveal .code-group:has(.code-group-radio:nth-of-type(3):checked) .code-group-panel:nth-of-type(3),
 .reveal .code-group:has(.code-group-radio:nth-of-type(4):checked) .code-group-panel:nth-of-type(4),
 .reveal .code-group:has(.code-group-radio:nth-of-type(5):checked) .code-group-panel:nth-of-type(5),
-.reveal .code-group:has(.code-group-radio:nth-of-type(6):checked) .code-group-panel:nth-of-type(6) {
+.reveal .code-group:has(.code-group-radio:nth-of-type(6):checked) .code-group-panel:nth-of-type(6),
+.reveal .code-group:has(.code-group-radio:nth-of-type(7):checked) .code-group-panel:nth-of-type(7),
+.reveal .code-group:has(.code-group-radio:nth-of-type(8):checked) .code-group-panel:nth-of-type(8),
+.reveal .code-group:has(.code-group-radio:nth-of-type(9):checked) .code-group-panel:nth-of-type(9),
+.reveal .code-group:has(.code-group-radio:nth-of-type(10):checked) .code-group-panel:nth-of-type(10),
+.reveal .code-group:has(.code-group-radio:nth-of-type(11):checked) .code-group-panel:nth-of-type(11),
+.reveal .code-group:has(.code-group-radio:nth-of-type(12):checked) .code-group-panel:nth-of-type(12),
+.reveal .code-group:has(.code-group-radio:nth-of-type(13):checked) .code-group-panel:nth-of-type(13),
+.reveal .code-group:has(.code-group-radio:nth-of-type(14):checked) .code-group-panel:nth-of-type(14),
+.reveal .code-group:has(.code-group-radio:nth-of-type(15):checked) .code-group-panel:nth-of-type(15),
+.reveal .code-group:has(.code-group-radio:nth-of-type(16):checked) .code-group-panel:nth-of-type(16),
+.reveal .code-group:has(.code-group-radio:nth-of-type(17):checked) .code-group-panel:nth-of-type(17),
+.reveal .code-group:has(.code-group-radio:nth-of-type(18):checked) .code-group-panel:nth-of-type(18),
+.reveal .code-group:has(.code-group-radio:nth-of-type(19):checked) .code-group-panel:nth-of-type(19),
+.reveal .code-group:has(.code-group-radio:nth-of-type(20):checked) .code-group-panel:nth-of-type(20) {
     display: block;
 }
 
