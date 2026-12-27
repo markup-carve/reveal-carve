@@ -17,8 +17,8 @@ export const MARKDOWN_DEFAULTS = {
 };
 
 const FENCE = /^(`{3,}|~{3,})(.*)$/;
-// GFM: up to three spaces, also behind quote and list markers; the info string of a backtick fence holds no backtick.
-const ANY_FENCE = /^( {0,3}(?:(?:[-*+]|\d+[.)])[ \t]+|> ?)*)(`{3,}(?!.*`)|~{3,})/;
+// GFM: the info string of a backtick fence holds no backtick.
+const FENCE_MARK = /^ *(`{3,}(?!.*`)|~{3,})/;
 const LINE_STEPS = /^(\s*\S*)\s*\[([^\]]*)\]\s*$/;
 const SLIDE_COMMENT = /<!--\s*\.slide:\s*([\s\S]*?)\s*-->[ \t]*\r?\n?/g;
 const ELEMENT_COMMENT = /<!--\s*\.element:/;
@@ -210,33 +210,59 @@ function splitOutsideFences(markdown, separator) {
     return [...parts, markdown.slice(from)];
 }
 
-/** Indices of lines inside a fence, its delimiters included. */
+/** Indices of lines inside a fence, its delimiters included, as GFM finds them in quotes and list items. */
 function fencedLines(lines, { closedOnly = false } = {}) {
     const inside = new Set();
+    // The content columns of the list items around the current line, inside `quotes` quote markers.
+    let items = [];
+    let quotes = 0;
     let open = null;
 
     lines.forEach((raw, index) => {
-        const line = raw.replace(/\r$/, '');
+        const line = raw.trimEnd().replaceAll('\t', '    ');
 
-        if (open && leavesContainer(line, open.prefix)) {
+        if (open) {
+            const rest = unquoted(line, quotes);
+
+            if (rest !== null && (!rest || indentOf(rest) >= open.column)) {
+                inside.add(index);
+
+                if (open.closer.test(rest)) {
+                    open = null;
+                }
+
+                return;
+            }
+
+            // A fence ends with the quote or list item it is in.
             open = null;
         }
 
-        if (open) {
-            inside.add(index);
+        const depth = /^(?: {0,3}> ?)*/.exec(line)[0].split('>').length - 1;
 
-            if (open.closer.test(line)) {
-                open = null;
-            }
+        if (depth !== quotes) {
+            quotes = depth;
+            items = [];
+        }
 
+        let rest = unquoted(line, quotes);
+
+        if (!rest) {
             return;
         }
 
-        const match = ANY_FENCE.exec(line);
+        items = items.filter((column) => column <= indentOf(rest));
 
-        if (match) {
-            const [, prefix, mark] = match;
-            open = { index, prefix, closer: new RegExp(`^[ \\t>]*${mark[0]}{${mark.length},}[ \\t]*$`) };
+        for (let item; (item = /^( *(?:[-*+]|\d{1,9}[.)]) {1,4})(?=[^ ])/.exec(rest)) && indentOf(rest) < (items.at(-1) ?? 0) + 4;) {
+            items.push(item[1].length);
+            rest = ' '.repeat(item[1].length) + rest.slice(item[1].length);
+        }
+
+        const column = items.at(-1) ?? 0;
+        const mark = FENCE_MARK.exec(rest)?.[1];
+
+        if (mark && indentOf(rest) < column + 4) {
+            open = { index, column, closer: new RegExp(`^ {${column},${column + 3}}${mark[0]}{${mark.length},}$`) };
             inside.add(index);
         }
     });
@@ -249,15 +275,23 @@ function fencedLines(lines, { closedOnly = false } = {}) {
     return inside;
 }
 
-/** Whether `line` is outside the quote or list item that `prefix` opened; a fence ends with its container. */
-function leavesContainer(line, prefix) {
-    const quotes = prefix.split('>').length - 1;
+const indentOf = (line) => line.search(/[^ ]|$/);
 
-    if (quotes) {
-        return /^[ \t>]*/.exec(line)[0].split('>').length - 1 < quotes;
+/** `line` without `quotes` quote markers, or null when it has fewer. */
+function unquoted(line, quotes) {
+    let rest = line;
+
+    for (let at = 0; at < quotes; at += 1) {
+        const marker = /^ {0,3}> ?/.exec(rest);
+
+        if (!marker) {
+            return null;
+        }
+
+        rest = rest.slice(marker[0].length);
     }
 
-    return Boolean(prefix.trim() && line.trim()) && /^[ \t]*/.exec(line)[0].replaceAll('\t', '    ').length < prefix.length;
+    return rest;
 }
 
 /**

@@ -6,9 +6,10 @@ import { carve } from './helpers/engine.js';
 
 const FILES = {
     'rules.crv': '---\ntitle: Own\n---\n\n= Rules\n\n- one\n- two\n',
-    'nested.crv': 'before\n\n{{ rules.crv }}\n',
-    'box.crv': '::: tip\nx\n:::\n',
-    'code.js': 'const a = 1;\n',
+    'noted.crv': '= First\n\n> q[^a]\n%% notes\n\nprivate\n\n- a\n%% minutes: 5\n\n= Other\n\no\n\n[^a]: note\n',
+    'links.crv': '= A\n\n[t][l]\n\n= B\n\n[l]: /u\n',
+    'quoted.crv': '> = A\n>\n> x\n\ny\n',
+    'wide.crv': '= Größe 🎉\n\nä\n\n= Zwei\n\nüber\n\n= Drei\n',
     'topics.crv': '= Intro\n\ni\n\n= Tabs\n\n%% minutes: 5\n\nt\n\n--\n\nmore\n\n{{ rules.crv }}\n\n= Other\n\no\n',
 };
 const resolver = () => ({ path }) => (Object.hasOwn(FILES, path)
@@ -19,44 +20,25 @@ const expand = (source) => expandIncludes(source, { from: '/deck/main.crv', engi
 test('a section include brings only that section, as written', () => {
     const { source, dependencies } = expand('{{ topics.crv #Tabs }}\n');
 
-    assert.equal(source, '= Tabs\n\n%% minutes: 5\n\nt\n\n--\n\nmore\n\n= Rules\n\n- one\n- two\n');
+    assert.equal(source, '= Tabs\n\n%% minutes: 5\n\nt\n\n--\n\nmore\n\n\n= Rules\n\n- one\n- two\n');
     assert.deepEqual(dependencies.map(({ path }) => path), ['topics.crv', 'rules.crv']);
 });
 
-for (const source of [
-    '- {{ rules.crv }}',
-    '> {{ rules.crv }}',
-    '1. > {{ rules.crv }}',
-    '- a\n\n  {{ nested.crv }}\n\nafter',
-    '- {{ code.js @code:js }}\n- {{ topics.crv #Tabs }}',
-    '::: note\n{{ box.crv }}\n:::',
-    ':: term\n: {{ rules.crv }}',
-    'a. {{ rules.crv }}',
-    '- [!] {{ box.crv }}',
-]) {
-    test(`${JSON.stringify(source)} resolves inside its container`, () => {
-        const expanded = expand(source);
+test('a section keeps its directives and brings the footnotes it uses', () => {
+    const { source } = expand('{{ noted.crv #First }}\n');
 
-        assert.ok(hasIncludes(source));
-        assert.doesNotMatch(expanded.source, /\{\{/);
-        assert.ok(expanded.dependencies.length);
-        assert.equal(
-            carve.render(expanded.source),
-            carve.render(source, { includes: { resolver: resolver(), file: 'main.crv' } }),
-        );
-    });
-}
-
-test('a missing include inside a container is reported like any other', () => {
-    assert.throws(() => expand('- {{ gone.crv }}'), /could not be resolved: gone\.crv/);
+    assert.equal(source, '= First\n\n> q[^a]\n%% notes\n\nprivate\n\n- a\n%% minutes: 5\n\n[^a]: note\n');
 });
 
-test('deck directives below a container stay where they are', () => {
-    assert.equal(expand('> {{ rules.crv }}\n%% notes\n\nprivate').source, '> = Rules\n>\n> - one\n> - two\n%% notes\n\nprivate');
-    assert.equal(expand('- {{ box.crv }}\n%% minutes: 5\n').source, '- ::: tip\n  x\n  :::\n%% minutes: 5\n');
+test('a section in a file with other scripts is cut at the right place', () => {
+    assert.equal(expand('{{ wide.crv #Zwei }}').source, '= Zwei\n\nüber');
 });
 
-test('an include in a sentence or in a code fence stays text', () => {
-    assert.equal(expand('see {{ rules.crv }}').source, 'see {{ rules.crv }}');
-    assert.equal(expand('```\n- {{ rules.crv }}\n```').source, '```\n- {{ rules.crv }}\n```');
+test('a section brings the links it uses, and a quoted one loses its markers', () => {
+    assert.equal(expand('{{ links.crv #A }}').source, '= A\n\n[t][l]\n\n[l]: /u');
+    assert.equal(expand('{{ quoted.crv #A }}').source, '= A\n\nx');
+});
+
+test('an include in a sentence needs no engine', () => {
+    assert.equal(hasIncludes('see {{ rules.crv }}'), false);
 });

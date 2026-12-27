@@ -195,6 +195,8 @@ test('a fence ends where GFM ends it, so the next separator still splits', () =>
         '- ```\n  a\n\ntext\n',
         '> ```\n> a\n\ntext\n',
         '1. a\n\n   ```\n   b\n   ```\n',
+        '- a\n\n  ```\n  b\n\ntext\n',
+        '- a\n  - ```\n    b\n\n  c\n',
     ]) {
         for (const eol of ['\n', '\r\n']) {
             const { slides } = importMarkdownDeck(`${slide}${next}`.replaceAll('\n', eol), { engine: carve });
@@ -202,4 +204,16 @@ test('a fence ends where GFM ends it, so the next separator still splits', () =>
             assert.equal(slides, 2, JSON.stringify(slide));
         }
     }
+});
+
+test('a line GFM reads as code closes no fence', () => {
+    for (const line of ['> ```', '    ```', '``']) {
+        assert.equal(importMarkdownDeck(`\`\`\`md\n${line}\n\n---\n\nx\n\`\`\`\n`, { engine: carve }).slides, 1, line);
+    }
+});
+
+test('notes below a list item with an open fence stay notes', () => {
+    const { source } = importMarkdownDeck('- item\n\n  ```js\n  demo\n\nNote: private\n', { engine: carve });
+
+    assert.match(source, /%% notes\n\nprivate/);
 });
