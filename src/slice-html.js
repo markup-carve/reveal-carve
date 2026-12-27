@@ -340,8 +340,8 @@ const NUMBERED = '(?:fn|fnref)\\d+(?:-\\d+)?|tabs-\\d+(?:-\\d+)?|codegroup-\\d+(
 // The elements that carry or point at one, and the attributes that do.
 const NUMBERED_TAG = new RegExp(`<(a|li|input|label)\\b[^>]*?"#?(?:${NUMBERED})"[^>]*>`, 'g');
 const NUMBERED_USE = new RegExp(`(\\s(?:(?:id|name|for)="|href="#))(${NUMBERED})"`, 'g');
-// The same ids, bare or prefixed, as an author may write them: `{#fn1}`, `id="fn1"` or a heading `= fn1`.
-const AUTHORED_ID = new RegExp(`(?:^[ \\t]*[=#]{1,6}[ \\t]+|\\{[^{}\\n]*?#|\\bid=["']?)((?:s\\d+-)?(?:${NUMBERED}))(?![\\w-])`, 'gm');
+// The same ids, bare or prefixed, as an author may write them: `{#fn1}` or `id="fn1"`.
+const AUTHORED_ID = new RegExp(`(?:\\{[^{}\\n]*?#|\\bid=["']?)((?:s\\d+-)?(?:${NUMBERED}))(?![\\w-])`, 'g');
 
 /** What `uniqueIds` shares between the fragments of a page: its ids, and those its Carve `source` seems to write. */
 export function pageIds(source, used = []) {
@@ -357,7 +357,7 @@ export function pageIds(source, used = []) {
  * @param {{ used: Set<string>, next: number }} ids from `pageIds`
  */
 export function uniqueIds(html, ids) {
-    const notes = html.search(/<[a-z]+\b[^>]*\srole="doc-endnotes"/);
+    const notes = html.lastIndexOf('<aside role="doc-endnotes"');
     const generated = (tag, name, offset) => {
         switch (name) {
             case 'a': return /\srole="doc-(?:noteref|backlink)"/.test(tag);

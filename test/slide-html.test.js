@@ -106,13 +106,14 @@ test('a link to an id of the author stays, next to a footnote with the same numb
     assert.ok(page.querySelector('#fn22'));
 });
 
-test('a heading that reads like a footnote id keeps it to itself', () => {
-    const page = deck('B[^x]\n\n***\n\n= fn1\n\n***\n\nC[^x]\n\n[^x]: `role="doc-endnotes"`');
+test('only the notes the engine lists at the end are renamed', () => {
+    const own = '::: {role="doc-endnotes"}\nMine\n:::\n\n-{#fn22} Item\n\n[Jump](#fn22)';
+    const page = deck(`A[^x]\n\n***\n\n${own}\n\nB[^x]\n\n***\n\nC[^x]\n\n[^x]: \`role="doc-endnotes"\``);
     const refs = [...page.querySelectorAll('[role="doc-noteref"]')];
 
-    assert.equal(page.querySelector('#fn1').localName, 'h1');
-    assert.ok(refs.every((ref) => page.querySelectorAll(ref.getAttribute('href')).length === 1));
-    assert.ok(refs.every((ref) => page.querySelector(ref.getAttribute('href')).localName === 'li'));
+    assert.ok(page.querySelector('#fn22'));
+    assert.deepEqual(refs.map((ref) => page.querySelector(ref.getAttribute('href')).localName), ['li', 'li', 'li']);
+    assert.equal(new Set(refs.map((ref) => ref.getAttribute('href'))).size, 3);
 });
 
 test('a slide body and its notes keep their footnotes apart', () => {
