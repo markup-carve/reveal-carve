@@ -106,6 +106,15 @@ test('a link to an id of the author stays, next to a footnote with the same numb
     assert.ok(page.querySelector('#fn22'));
 });
 
+test('a footnote after a heading that reads like its id gets another one', () => {
+    const page = deck('= fn1\n\n***\n\n= s2 fn1\n\n***\n\nB[^x]\n\n[^x]: X');
+    const [ref] = page.querySelectorAll('[role="doc-noteref"]');
+
+    assert.equal(page.querySelector('#fn1').localName, 'h1');
+    assert.equal(page.querySelectorAll(ref.getAttribute('href')).length, 1);
+    assert.equal(page.querySelector(ref.getAttribute('href')).localName, 'li');
+});
+
 test('only the notes the engine lists at the end are renamed', () => {
     const own = '::: {role="doc-endnotes"}\nMine\n:::\n\n-{#fn22} Item\n\n[Jump](#fn22)';
     const page = deck(`A[^x]\n\n***\n\n${own}\n\nB[^x]\n\n***\n\nC[^x]\n\n[^x]: \`role="doc-endnotes"\``);

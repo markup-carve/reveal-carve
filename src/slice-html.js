@@ -339,6 +339,7 @@ export function keepInlineCodeMarkup(html) {
 const NUMBERED = '(?:fn|fnref)\\d+(?:-\\d+)?|tabs-\\d+(?:-\\d+)?|codegroup-\\d+(?:-tab-\\d+)?';
 // The elements that carry or point at one, and the attributes that do.
 const NUMBERED_TAG = new RegExp(`<(a|li|input|label)\\b[^>]*?"#?(?:${NUMBERED})"[^>]*>`, 'g');
+const HEADING_ID = new RegExp(`<h[1-6]\\b[^>]*\\sid="((?:s\\d+-)?(?:${NUMBERED}))"`, 'g');
 const NUMBERED_USE = new RegExp(`(\\s(?:(?:id|name|for)="|href="#))(${NUMBERED})"`, 'g');
 // The same ids, bare or prefixed, as an author may write them: `{#fn1}` or `id="fn1"`.
 const AUTHORED_ID = new RegExp(`(?:\\{[^{}\\n]*?#|\\bid=["']?)((?:s\\d+-)?(?:${NUMBERED}))(?![\\w-])`, 'g');
@@ -357,7 +358,7 @@ export function pageIds(source, used = []) {
  * @param {{ used: Set<string>, next: number }} ids from `pageIds`
  */
 export function uniqueIds(html, ids) {
-    const notes = html.lastIndexOf('<aside role="doc-endnotes"');
+    const notes = [...html.matchAll(/<aside\b[^>]*\srole="doc-endnotes"/g)].pop()?.index ?? -1;
     const generated = (tag, name, offset) => {
         switch (name) {
             case 'a': return /\srole="doc-(?:noteref|backlink)"/.test(tag);
@@ -368,6 +369,8 @@ export function uniqueIds(html, ids) {
     const own = new Set(Array.from(html.matchAll(NUMBERED_TAG))
         .filter(({ 0: tag, 1: name, index }) => generated(tag, name, index))
         .flatMap(([tag]) => / id="([^"]+)"/.exec(tag)?.[1] ?? []));
+
+    Array.from(html.matchAll(HEADING_ID), ([, id]) => ids.used.add(id));
 
     let prefix = '';
 
