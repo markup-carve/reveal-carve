@@ -131,6 +131,14 @@ test('an item of an aside with the role of endnotes keeps its id', () => {
     assert.ok(page.querySelector('#fn22'));
 });
 
+test('attributes on lines of their own are renamed too', () => {
+    const lines = (text) => render(text).replace(/ (id|href|role)=/g, '\n$1=');
+    const page = dom(renderDeck('A[^x]\n\n***\n\nB[^x]\n\n[^x]: X', lines).join('\n'));
+    const ids = [...page.querySelectorAll('li[id]')].map((element) => element.id);
+
+    assert.deepEqual(ids, ['fn1', 's2-fn1']);
+});
+
 test('a slide body and its notes keep their footnotes apart', () => {
     const page = deck('A[^x]\n\n%% notes\nS[^x]\n\n[^x]: X');
     const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);

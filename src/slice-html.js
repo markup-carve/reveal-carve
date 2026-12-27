@@ -359,18 +359,19 @@ export function pageIds(source, used = []) {
  */
 export function uniqueIds(html, ids) {
     const notes = [...html.matchAll(/<aside\b[^>]*\srole="doc-endnotes"/g)].pop()?.index ?? -1;
-    const referred = new Set(Array.from(html.matchAll(NUMBERED_TAG))
-        .flatMap(([tag]) => (/\srole="doc-noteref"/.test(tag) ? / href="#([^"]+)"/.exec(tag)?.[1] ?? [] : [])));
+    const tags = Array.from(html.matchAll(NUMBERED_TAG));
+    const referred = new Set(tags
+        .flatMap(([tag]) => (/\srole="doc-noteref"/.test(tag) ? /\shref="#([^"]+)"/.exec(tag)?.[1] ?? [] : [])));
     const generated = (tag, name, offset) => {
         switch (name) {
             case 'a': return /\srole="doc-(?:noteref|backlink)"/.test(tag);
-            case 'li': return notes !== -1 && offset > notes && referred.has(/ id="([^"]+)"/.exec(tag)?.[1]);
-            default: return name === 'label' || tag.includes(' type="radio"');
+            case 'li': return notes !== -1 && offset > notes && referred.has(/\sid="([^"]+)"/.exec(tag)?.[1]);
+            default: return name === 'label' || /\stype="radio"/.test(tag);
         }
     };
-    const own = new Set(Array.from(html.matchAll(NUMBERED_TAG))
+    const own = new Set(tags
         .filter(({ 0: tag, 1: name, index }) => generated(tag, name, index))
-        .flatMap(([tag]) => / id="([^"]+)"/.exec(tag)?.[1] ?? []));
+        .flatMap(([tag]) => /\sid="([^"]+)"/.exec(tag)?.[1] ?? []));
 
     Array.from(html.matchAll(HEADING_ID), ([, id]) => ids.used.add(id));
 
