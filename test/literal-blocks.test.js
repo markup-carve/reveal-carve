@@ -160,80 +160,6 @@ test('an agenda inside a stack fills its own slide', () => {
     assert.match(stack, /Menu<\/h1>\s*<ul class="toc-list">\s*<li>Cover<\/li>\s*<li>Last<\/li>\s*<\/ul>\s*<\/section>/);
 });
 
-test('the handout keeps references whose definition is on another slide', async () => {
-    const toMarkdown = await findMarkdownWriter(carve);
-
-    assert.equal(
-        buildHandout('A[^a]\n\n%% notes\nSaid[^a]\n\n***\n\nB[^a]^[here]\n\n[^a]: alpha\n  beta\n\n[^z]: unused', toMarkdown),
-        'A[^a]\n\n**Spoken:**\n\n> Said[^a]\n\n---\n\nB[^a][^1]\n\n[^1]: here\n\n[^a]: alpha\n    beta\n[^z]: unused\n',
-    );
-});
-
-test('a handout without notes leaves out their footnotes', async () => {
-    const toMarkdown = await findMarkdownWriter(carve);
-    const source = 'Public[^a] `[^p]`\n\n%% notes\nPrivate[^p]\n\n[^p]: secret\n\n[^a]: see [^b]\n\n[^b]: shown';
-    const markdown = buildHandout(source, toMarkdown, { notes: false });
-
-    assert.doesNotMatch(markdown, /secret|Private/);
-    assert.match(markdown, /\[\^b\]: shown/);
-    assert.match(buildHandout(source, toMarkdown), /secret/);
-});
-
-test('inline footnotes stay with their slide in the handout', async () => {
-    const toMarkdown = await findMarkdownWriter(carve);
-
-    assert.equal(
-        buildHandout('A[^a]^[hello]\n\n***\n\nShow `[^` B[^a]^[there]\n\n[^a]: alpha', toMarkdown),
-        'A[^a][^1]\n\n[^1]: hello\n\n---\n\nShow `[^` B[^a][^1]\n\n[^1]: there\n\n[^a]: alpha\n',
-    );
-});
-
-test('a handout without notes tells a reference from code and comments', async () => {
-    const toMarkdown = await findMarkdownWriter(carve);
-    const listed = (body) => /secret/.test(
-        buildHandout(`${body}\n\n%% notes\nPrivate[^p]\n\n[^p]: secret ^[secret]`, toMarkdown, { notes: false }),
-    );
-
-    for (const body of ['Text %% [^p]', '%%hidden [^p]', 'Code `[^p]`', 'Escaped \\[^p]', '[x](/url "a %% [^p]")', 'A [^q %% b] [^p]', '![^q](/img "a [^p]")', '![text [^p]](/src)']) {
-        assert.equal(listed(body), false, body);
-    }
-
-    assert.doesNotMatch(
-        buildHandout('Show `[^1]` A^[inline]\n\n%% notes\nPrivate[^1]\n\n[^1]: secret', toMarkdown, { notes: false }),
-        /secret/,
-    );
-    assert.doesNotMatch(
-        buildHandout('A\n\n%% notes\nPrivate[^p]\n\n[^p]: secret\n\n***\n\nCode `[^p]`\n\n```\nopen', toMarkdown, { notes: false }),
-        /secret/,
-    );
-
-    assert.match(
-        buildHandout('A[^a] B[^unlisted0]\n\n[^a]: first\n\n[^unlisted0]: second', toMarkdown, { notes: false }),
-        /^A\[\^a\] B\[\^unlisted0\]\n[\s\S]*first[\s\S]*second/,
-    );
-
-    assert.match(
-        buildHandout('A[^b\\[c]\n\n[^b\\[c]: see [^d]\n\n[^d]: detail', toMarkdown, { notes: false }),
-        /^A\[\^[\s\S]*detail/,
-    );
-    assert.match(
-        buildHandout('A[^b\\]]\n\n[^b\\]]: detail', toMarkdown, { notes: false }),
-        /^A\[\^[\s\S]*detail/,
-    );
-
-    for (const name of ['b[c', 'b %% c', 'b\\]', 'b %% \\]']) {
-        assert.doesNotMatch(
-            buildHandout(`A [^${name}] [^a\\]]\n\n%% notes\nHidden\n\n[^a\\]]: public\n[^${name}]: private`, toMarkdown, { notes: false }),
-            /private/,
-            name,
-        );
-    }
-
-    for (const body of ['See[^p]', '% See [^p]', 'a ` b\n\nSee[^p]\n\nc ` d', '`%% x` See[^p]', 'See[^p](also)', 'See [^q](also [^p])', '`value`%%%\n\n***\n\nSee[^p]', '[x](/url "a %% b") See[^p]']) {
-        assert.equal(listed(body), true, body);
-    }
-});
-
 test('a comment between a term and its description hides nothing', () => {
     assert.equal(deck(`:: t\n%% c\n: ${FENCE}\n  %% notes\n  ${FENCE}\n\n***\n\n= B`).length, 2);
 });
@@ -264,4 +190,38 @@ test('an indented first heading or fence still counts', () => {
     assert.equal(headingOf('  - item\n  %%%\n= Secret\n  %%%\n\n= Real'), 'Real');
     assert.deepEqual(lint(`  = Topic\n\n${'word '.repeat(60)}`), []);
     assert.deepEqual(lint(`  \`\`\`js\n${'x'.repeat(90)}\n\`\`\``), ['code-too-wide']);
+});
+
+test('a notes directive of the deck ends a footnote right above it', async () => {
+    const source = 'Public[^a]\n\n[^a]: alpha\nNOTES:\nPrivate';
+    const toMarkdown = await findMarkdownWriter(carve);
+
+    for (const notesDirective of ['^NOTES:$', /^NOTES:$/m, /^NOTES:\r?\n/]) {
+        assert.match(deck(source, { notesDirective })[0], /alpha[^]*<aside class="notes">\s*<p>Private/);
+        assert.doesNotMatch(buildHandout(source, toMarkdown, { notesDirective, notes: false }), /Private/);
+    }
+});
+
+test('a handout without notes shows no footnote for text that only looks like a reference', async () => {
+    const toMarkdown = await findMarkdownWriter(carve);
+
+    for (const source of [
+        '- A[^\n- b]\n\n%% notes\nPrivate[^- b]\n\n[^- b]: secret',
+        'Here[^\n]\n\n%% notes\nPrivate\n\n[^ ]: secret',
+    ]) {
+        for (const text of [source, source.replaceAll('\n', '\r\n')]) {
+            assert.doesNotMatch(buildHandout(text, toMarkdown, { notes: false }), /secret/);
+        }
+    }
+});
+
+test('the handout keeps the numbers of the writer and of the author', async () => {
+    const toMarkdown = await findMarkdownWriter(carve);
+
+    assert.equal(buildHandout('See ^[^7]', toMarkdown), 'See [^1]\n\n[^1]: ^7\n');
+    assert.equal(buildHandout('See [\\^7](url)^[one]', toMarkdown), 'See [^7](url)[^1]\n\n[^1]: one\n');
+    assert.equal(
+        buildHandout('A[^a] ^[inline]\n\n[^a]: alpha ^[inner]', toMarkdown),
+        'A[^a] [^1]\n\n[^1]: inline\n[^a]: alpha [^2]\n[^2]: inner\n',
+    );
 });

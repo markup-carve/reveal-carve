@@ -549,8 +549,10 @@ function definitionEnd(source, start, spans, span) {
  *
  * Both halves are collected here and handed to whichever slide refers to them.
  * The first definition of a name wins (C2-B-085), across calls sharing `definitions`.
+ * The line that starts the speaker notes, `notesDirective`, ends a definition.
  */
-export function extractFootnotes(source, definitions = new Map()) {
+export function extractFootnotes(source, definitions = new Map(), notesDirective = DEFAULTS.notesDirective) {
+    const notes = Array.from(freeMatches(source, notesDirective), ({ index }) => index);
     const cuts = [];
     let end = 0;
     let spans = null;
@@ -565,7 +567,10 @@ export function extractFootnotes(source, definitions = new Map()) {
         while (span < spans.length && spans[span][1] <= match.index) {
             span += 1;
         }
-        end = definitionEnd(source, match.index, spans, span);
+        end = Math.min(
+            definitionEnd(source, match.index, spans, span),
+            notes.find((index) => index > match.index) ?? source.length,
+        );
         cuts.push([match.index, end]);
 
         if (!definitions.has(match[1])) {
@@ -579,7 +584,7 @@ export function extractFootnotes(source, definitions = new Map()) {
 const withoutBlocks = (text) => splitAt(text, literalSpans(text)).join('\n');
 
 /** The names of the definitions `text` refers to, also through another one. */
-export function footnotesOf(text, definitions) {
+function footnotesOf(text, definitions) {
     const referenced = (part) => (part.includes('[^')
         ? Array.from(withoutBlocks(part).matchAll(REFERENCE), (match) => match[1]).filter((id) => definitions.has(id))
         : []);
@@ -779,7 +784,9 @@ export function renderDeck(source, render, options = {}) {
         : splitSlidesSource(source, config.separator);
     const stacks = chunks
         .map((chunk) => verticalSlides(chunk, config)
-            .map((part) => (config.footnotes === false ? part : extractFootnotes(part, definitions).body))
+            .map((part) => (config.footnotes === false
+                ? part
+                : extractFootnotes(part, definitions, config.notesDirective).body))
             .filter((part) => part.trim()))
         .filter((stack) => stack.length);
     const parts = stacks.flat();
