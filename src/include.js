@@ -12,8 +12,8 @@
  * which is what watch mode needs.
  */
 
-// An include may stand on its own line or directly after the markers of a list item, a quote or a definition.
-const DIRECTIVE = /^(?:[ \t]*(?:[>*+:-]|\d*[.)]|\[[ xX]\]|\[\^[^\]\n]+\]:))*[ \t]*\{\{\s*[^}\n]+?\s*\}\}[ \t]*$/m;
+// A cheap precheck: an include ends its line, below or behind any container marker. The engine decides what is one.
+const DIRECTIVE = /\{\{\s*[^}\n]+?\s*\}\}[ \t]*$/m;
 
 export class IncludeError extends Error {}
 
@@ -73,14 +73,15 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
         }
 
         warnings.push(...parsed.diagnostics.filter((d) => /^include-/.test(d.code)));
-        const top = document.children.filter((node) => node.pos && includesOf(node).length);
+        const found = outerIncludes(document).filter((node) => node.pos);
+        const top = new Set(document.children);
         let out = '';
         let at = 0;
 
-        for (const node of top) {
+        for (const node of found) {
             const start = engine.stringOffsetOfByte(text, node.pos.startOffset);
             const end = engine.stringOffsetOfByte(text, node.pos.endOffset);
-            const whole = node.type === 'include' && !node.section && !Object.keys(node.options ?? {}).length;
+            const whole = top.has(node) && !node.section && !Object.keys(node.options ?? {}).length;
             let replacement;
 
             if (whole && answered.has(node.file) && depth < limit) {
@@ -89,7 +90,11 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
             } else {
                 dependencies.push(...includesOf(node)
                     .map(({ file: id, path }) => ({ id: resolvePath(base, id), path, resolved: true })));
-                replacement = engine.write({ ...document, children: resolved([node]) }).replace(/\n+$/, '');
+                const prefix = continuation(text.slice(text.lastIndexOf('\n', start - 1) + 1, start));
+
+                replacement = engine.write({ ...document, children: resolved([node]) }).replace(/\n+$/, '')
+                    .replace(/\n(?!\n)/g, `\n${prefix}`)
+                    .replace(/\n(?=\n)/g, `\n${prefix.trimEnd()}`);
             }
 
             out += text.slice(at, start) + replacement;
@@ -113,11 +118,23 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
     return { source: expand(source, relativeTo(base, from), 0), dependencies, warnings };
 }
 
-/** The resolved includes at or below a node, in document order. */
+/** The includes at or below a node whose file was read, in document order, also those that selected nothing. */
 export function includesOf(node) {
     const nested = (node.children ?? []).flatMap(includesOf);
 
-    return node.type === 'include' && node.children ? [node, ...nested] : nested;
+    return node.type === 'include' && node.file ? [node, ...nested] : nested;
+}
+
+/** The resolved includes the document itself writes, in document order; those of an included file are left out. */
+function outerIncludes(node) {
+    return (node.children ?? []).flatMap((child) => (child.type === 'include' && child.children
+        ? [child]
+        : outerIncludes(child)));
+}
+
+/** What carries on the containers opened by `prefix` on the next line: its quote markers, the rest as indentation. */
+function continuation(prefix) {
+    return prefix.replace(/\[.\][ \t]+$/, '').replace(/\[\^[^\]]+\]:/, '  ').replace(/[^>\s]/g, ' ');
 }
 
 /** The nodes with every resolved include replaced by its content, less that file's own frontmatter. */

@@ -183,3 +183,23 @@ test('a separator inside a fence stays code', () => {
 test('a fence left open does not swallow the slides after it', () => {
     assert.equal(importMarkdownDeck('```\ncode\n\n---\n\n## Next\n', { engine: carve }).slides, 2);
 });
+
+test('a fence ends where GFM ends it, so the next separator still splits', () => {
+    const next = '\n---\n\n```\nb\n```\n';
+
+    for (const slide of [
+        '```\na\n```',
+        '  ```\na\n```\n',
+        '```inline``` code\n',
+        '- ```\n  a\n  ```\n',
+        '- ```\n  a\n\ntext\n',
+        '> ```\n> a\n\ntext\n',
+        '1. a\n\n   ```\n   b\n   ```\n',
+    ]) {
+        for (const eol of ['\n', '\r\n']) {
+            const { slides } = importMarkdownDeck(`${slide}${next}`.replaceAll('\n', eol), { engine: carve });
+
+            assert.equal(slides, 2, JSON.stringify(slide));
+        }
+    }
+});

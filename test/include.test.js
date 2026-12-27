@@ -31,6 +31,8 @@ for (const source of [
     '- {{ code.js @code:js }}\n- {{ topics.crv #Tabs }}',
     '::: note\n{{ box.crv }}\n:::',
     ':: term\n: {{ rules.crv }}',
+    'a. {{ rules.crv }}',
+    '- [!] {{ box.crv }}',
 ]) {
     test(`${JSON.stringify(source)} resolves inside its container`, () => {
         const expanded = expand(source);
@@ -49,7 +51,12 @@ test('a missing include inside a container is reported like any other', () => {
     assert.throws(() => expand('- {{ gone.crv }}'), /could not be resolved: gone\.crv/);
 });
 
+test('deck directives below a container stay where they are', () => {
+    assert.equal(expand('> {{ rules.crv }}\n%% notes\n\nprivate').source, '> = Rules\n>\n> - one\n> - two\n%% notes\n\nprivate');
+    assert.equal(expand('- {{ box.crv }}\n%% minutes: 5\n').source, '- ::: tip\n  x\n  :::\n%% minutes: 5\n');
+});
+
 test('an include in a sentence or in a code fence stays text', () => {
-    assert.equal(hasIncludes('see {{ rules.crv }}'), false);
+    assert.equal(expand('see {{ rules.crv }}').source, 'see {{ rules.crv }}');
     assert.equal(expand('```\n- {{ rules.crv }}\n```').source, '```\n- {{ rules.crv }}\n```');
 });

@@ -140,3 +140,11 @@ test('upgrade leaves a file included as code alone', () => {
     assert.equal(readFileSync(join(dir, 'src/args.js'), 'utf8'), script);
     assert.equal(readFileSync(join(dir, 'part.crv'), 'utf8'), 'Intro\n\n# Partial\n');
 });
+
+test('upgrade reaches a file whose section only 0.2 will find', () => {
+    const dir = workspace({ 'deck.crv': '= Deck\n\n{{ part.crv #Partial }}\n', 'part.crv': 'Intro\n# Partial\n' });
+    const run = spawnSync(process.execPath, [cli, 'upgrade', join(dir, 'deck.crv'), '--write'], { encoding: 'utf8' });
+
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.equal(readFileSync(join(dir, 'part.crv'), 'utf8'), 'Intro\n\n# Partial\n');
+});
