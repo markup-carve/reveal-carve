@@ -301,6 +301,21 @@ export function ensureFooter(deck, config) {
     parent.insertBefore(footer, element.nextSibling);
 }
 
+/** Reveal tells no plugin about a deck that is destroyed while it loads, so the timer waits until the deck is ready. */
+function startTimer(deck, config, isAlive) {
+    if (deck.isReady?.() !== false) {
+        setupTimer(deck, config);
+
+        return;
+    }
+
+    deck.on('ready', () => {
+        if (isAlive()) {
+            setupTimer(deck, config);
+        }
+    });
+}
+
 /** `isAlive` tells whether the deck still runs once the sources and renderers have loaded. */
 async function convert(deck, isAlive = () => true) {
     const hljs = deck.getPlugin?.('highlight')?.hljs;
@@ -363,7 +378,7 @@ async function convert(deck, isAlive = () => true) {
 
     ensureFooter(deck, config);
     setupTabs(deck, config);
-    setupTimer(deck, config);
+    startTimer(deck, config, isAlive);
     protectCallouts(deck);
     markDiffs(deck);
 }
@@ -391,7 +406,11 @@ const plugin = () => {
 
         // Exposed through Reveal.getPlugin('carve') so slides added later can be
         // converted with the same settings.
-        convert,
+        convert(deck) {
+            const start = current;
+
+            return convert(deck, () => start === current);
+        },
         renderDeck,
     };
 };

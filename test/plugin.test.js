@@ -258,3 +258,33 @@ test('a start that was destroyed adds nothing to the next one', async () => {
     await old;
     assert.equal(document.querySelectorAll('.deck-timer').length, 0);
 });
+
+test('the timer waits until the deck is ready, which a destroyed deck never is', async () => {
+    const { document } = setupDom('<section data-minutes="5"></section>');
+    const deck = { ...fakeDeck(document, { carve: { timer: 'always' } }), isReady: () => false };
+    const instance = plugin();
+
+    await instance.init(deck);
+    assert.equal(document.querySelectorAll('.deck-timer').length, 0);
+    deck.emit('ready');
+    assert.equal(document.querySelectorAll('.deck-timer').length, 1);
+
+    instance.destroy();
+    deck.emit('ready');
+    assert.equal(document.querySelectorAll('.deck-timer').length, 0);
+});
+
+test('a conversion that outlives the deck starts no timer', async () => {
+    const { document } = setupDom('<section data-minutes="5"></section>');
+    const deck = fakeDeck(document, { carve: { carve: fakeEngine(), timer: 'always' } });
+    const instance = plugin();
+
+    await instance.init(deck);
+    document.querySelector('.slides').insertAdjacentHTML('beforeend', '<section data-carve="a.crv"></section>');
+    globalThis.fetch = async () => ({ ok: true, text: async () => 'A' });
+    const converting = instance.convert(deck);
+
+    instance.destroy();
+    await converting;
+    assert.equal(document.querySelectorAll('.deck-timer').length, 0);
+});
