@@ -240,3 +240,19 @@ test('a deck destroyed while it loads starts no timer', async () => {
     await loading;
     assert.equal(document.querySelectorAll('.deck-timer').length, 0);
 });
+
+test('the timer waits until reveal is ready, and stays away once the plugin is destroyed', async () => {
+    const { document } = setupDom('<section data-minutes="5"></section>');
+    const instance = plugin();
+    const deck = { ...fakeDeck(document, { carve: { timer: 'always' } }), isReady: () => false };
+    const timers = () => document.querySelectorAll('.deck-timer').length;
+
+    await instance.init(deck);
+    assert.equal(timers(), 0);
+    deck.emit('ready');
+    assert.equal(timers(), 1);
+
+    instance.destroy();
+    await instance.convert({ ...deck, isReady: () => true });
+    assert.equal(timers(), 0);
+});

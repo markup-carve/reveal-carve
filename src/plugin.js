@@ -347,19 +347,29 @@ async function convert(deck, isAlive = () => true) {
             getSlidesElement: () => deck.getRevealElement().querySelector('.slides'),
         });
     }
-    if (!isAlive()) {
+    if (!isAlive(deck)) {
         return;
     }
 
     ensureFooter(deck, config);
     setupTabs(deck, config);
-    setupTimer(deck, config);
+    // Reveal drops hidden slides before it is ready, and never is once destroyed.
+    const startTimer = () => isAlive(deck) && setupTimer(deck, config);
+
+    if (deck.isReady?.() === false) {
+        deck.on('ready', startTimer);
+    } else {
+        startTimer();
+    }
+
     protectCallouts(deck);
     markDiffs(deck);
 }
 
 const plugin = () => {
     let started = null;
+    // Reveal hands out more than one API object for a deck.
+    const isAlive = (deck) => started?.getRevealElement() === deck.getRevealElement();
 
     return {
         id: 'carve',
@@ -367,7 +377,7 @@ const plugin = () => {
         init(deck) {
             started = deck;
 
-            return convert(deck, () => started === deck);
+            return convert(deck, isAlive);
         },
 
         destroy() {
@@ -379,7 +389,7 @@ const plugin = () => {
 
         // Exposed through Reveal.getPlugin('carve') so slides added later can be
         // converted with the same settings.
-        convert,
+        convert: (deck) => convert(deck, isAlive),
         renderDeck,
     };
 };
