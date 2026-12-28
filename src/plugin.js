@@ -319,14 +319,15 @@ function startTimer(deck, config, isAlive) {
     deck.on('ready', start);
 }
 
-// The running start of each deck, by its element, since reveal hands plugins another object than the page has. A
-// conversion that outlives its start changes nothing more.
+// The running start of each deck. Reveal hands plugins another object than the page has, and two decks can follow each
+// other on one element, but this method is the same one for a deck everywhere. A conversion that outlives its start
+// changes nothing more.
 const starts = new WeakMap();
 
 async function convert(deck) {
-    const element = deck.getRevealElement();
-    const start = starts.get(element);
-    const isAlive = () => starts.get(element) === start;
+    const key = deck.getRevealElement;
+    const start = starts.get(key);
+    const isAlive = () => starts.get(key) === start;
     const hljs = deck.getPlugin?.('highlight')?.hljs;
     if (hljs) {
         registerCarveLanguages(hljs);
@@ -400,10 +401,10 @@ const plugin = () => {
     let current = null;
 
     const end = () => {
-        const element = current?.deck.getRevealElement();
+        const key = current?.deck.getRevealElement;
 
-        if (element && starts.get(element) === current) {
-            starts.delete(element);
+        if (key && starts.get(key) === current) {
+            starts.delete(key);
         }
 
         current = null;
@@ -415,7 +416,7 @@ const plugin = () => {
         init(deck) {
             end();
             current = { deck };
-            starts.set(deck.getRevealElement(), current);
+            starts.set(deck.getRevealElement, current);
 
             return convert(deck);
         },

@@ -297,6 +297,22 @@ test('the timer waits until the deck is ready, which a destroyed deck never is',
     assert.equal(document.querySelectorAll('.deck-timer').length, 0);
 });
 
+test('a destroyed deck that starts late leaves the timer of the next deck on its element alone', async () => {
+    const { document } = setupDom('<section data-minutes="5"></section>');
+    const gone = { ...fakeDeck(document, { carve: { timer: 'always' } }), isReady: () => false };
+    let isReady = false;
+    const deck = { ...fakeDeck(document, { carve: { timer: 'always' } }), isReady: () => isReady };
+    const instance = plugin();
+
+    await instance.init(deck);
+    await plugin().init(gone);
+    isReady = true;
+    deck.emit('ready');
+    assert.equal(document.querySelectorAll('.deck-timer').length, 1);
+    instance.destroy();
+    assert.equal(document.querySelectorAll('.deck-timer').length, 0);
+});
+
 test('a conversion that outlives the deck starts no timer', async () => {
     const { document } = setupDom('<section data-minutes="5"></section>');
     const deck = fakeDeck(document, { carve: { carve: fakeEngine(), timer: 'always' } });
