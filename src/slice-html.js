@@ -341,26 +341,25 @@ const NUMBERED = '(?:fn|fnref)\\d+(?:-\\d+)?|tabs-\\d+(?:-\\d+)?|codegroup-\\d+(
 const NUMBERED_TAG = new RegExp(`<(a|li|input|label)\\b[^>]*?"#?(?:${NUMBERED})"[^>]*>`, 'g');
 const HEADING_ID = new RegExp(`<h[1-6]\\b[^>]*\\sid="((?:s\\d+-)?(?:${NUMBERED}))"`, 'g');
 const NUMBERED_USE = new RegExp(`(\\s(?:(?:id|name|for)="|href="#))(${NUMBERED})"`, 'g');
-// The same ids, bare or prefixed, as an author may write them: `{#fn1}` or `id="fn1"`.
-const AUTHORED_ID = new RegExp(`(?:\\{[^{}\\n]*?#|\\bid=["']?)((?:s\\d+-)?(?:${NUMBERED}))(?![\\w-])`, 'g');
+// The same ids and every prefixed one, as an author may write them: `{#fn1}` or `id="fn1"`.
+const AUTHORED_ID = new RegExp(`(?:\\{[^{}\\n]*?#|\\bid=["']?)(s\\d+-[^\\s"'{}<>]+|(?:${NUMBERED})(?![\\w-]))`, 'g');
 
 const HEADING_LINE = /^[ \t]*(?:(?:[-*+>.:]|\w{1,9}[.)]|\[.\])[ \t]+)*(?:={1,6}|#{1,6}) +(.+)$/gm;
-const WHOLE_NUMBERED = new RegExp(`^(?:s\\d+-)?(?:${NUMBERED})$`);
+// The letters and digits of a heading whose id may be numbered or prefixed.
+const NUMBERED_HEADING = /(?:fn|fnref|codegroup|s)\d/;
 
-/** The numbered ids that headings of `source` get from their text, the way the engine derives them. */
-function headingIds(source) {
-    return Array.from(source.matchAll(HEADING_LINE), ([, text]) => text
-        .replace(/\]\([^)]*\)|\[\^[^\]]*\]|[ \t]%%.*/g, ' ')
-        .replace(/[^\p{L}\p{N}]+/gu, '-')
-        .replace(/^-|-$/g, ''))
-        .filter((id) => WHOLE_NUMBERED.test(id));
+/** Whether a heading of `source` may get an id like one of the engine or a prefixed one. */
+export function hasNumberedHeading(source) {
+    return Array.from(source.matchAll(HEADING_LINE))
+        .some(([, text]) => NUMBERED_HEADING.test(text.replace(/[^\p{L}\p{N}]+/gu, '')));
 }
 
-/** What `uniqueIds` shares between the fragments of a page: its ids, and those its Carve `source` seems to write. */
+/**
+ * What `uniqueIds` shares between the fragments of a page: the `used` ids, and those its Carve `source` writes that a
+ * generated one could repeat.
+ */
 export function pageIds(source, used = []) {
-    const authored = Array.from(source.matchAll(AUTHORED_ID), (match) => match[1]);
-
-    return { used: new Set([...used, ...authored, ...headingIds(source)]), next: 2 };
+    return { used: new Set([...used, ...Array.from(source.matchAll(AUTHORED_ID), (match) => match[1])]), next: 2 };
 }
 
 /** Take `own` ids on a page; returns the prefix that keeps them unique, empty if all of them are free. */
@@ -420,7 +419,7 @@ export function uniqueIds(html, ids) {
 // Script elements and comments are matched whole, so that tags in their text are passed over.
 const TAG = /<script\b[\s\S]*?<\/script>|<!--[\s\S]*?-->|<[a-z][a-z\d-]*\s(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
 const ATTRIBUTE = /(\s)([^\s"'=<>/]+)(\s*=\s*)("[^"]*"|'[^']*')/g;
-const REFERRING = /^(?:for|aria-(?:labelledby|describedby|controls|owns|details|flowto))$/i;
+const REFERRING = /^(?:for|aria-(?:labelledby|describedby|controls|owns|details|flowto))$/;
 
 /**
  * A copy of `html` for the same page: every id and radio group gets a prefix,
@@ -433,31 +432,38 @@ export function copyWithOwnIds(html, ids) {
     const rewrite = (change) => html.replace(TAG, (tag) => (/^<(?:script\b|!--)/i.test(tag)
         ? tag
         : tag.replace(ATTRIBUTE, (match, gap, name, equals, quoted) => {
-            const radio = /^name$/i.test(name) && /^<input\b[^>]*\stype=["']?radio\b/i.test(tag);
-            const value = change(quoted.slice(1, -1), radio || /^id$/i.test(name), name);
+            const group = /^name$/i.test(name) && /^<input\b[^>]*\stype=["']?radio\b/i.test(tag);
+            const value = change(quoted.slice(1, -1), group ? 'group' : name.toLowerCase());
 
             return `${gap}${name}${equals}${quoted[0]}${value}${quoted[0]}`;
         })));
     const own = new Set();
+    const groups = new Set();
 
-    rewrite((value, defines) => {
-        if (defines) {
-            own.add(value);
+    rewrite((value, name) => {
+        if (name === 'id' || name === 'group') {
+            (name === 'id' ? own : groups).add(value);
         }
 
         return value;
     });
-    own.forEach((id) => ids.used.add(id));
 
-    const prefix = reserveIds(own, ids);
+    const taken = new Set([...own, ...groups]);
+    taken.forEach((id) => ids.used.add(id));
+
+    const prefix = reserveIds(taken, ids);
     const renamed = (id) => (own.has(id) ? prefix + id : id);
 
-    return rewrite((value, defines, name) => {
-        if (defines) {
+    return rewrite((value, name) => {
+        if (name === 'group') {
+            return prefix + value;
+        }
+
+        if (name === 'id') {
             return renamed(value);
         }
 
-        if (/^(?:xlink:)?href$/i.test(name) && value.startsWith('#')) {
+        if (/^(?:xlink:)?href$/.test(name) && value.startsWith('#')) {
             return `#${renamed(value.slice(1))}`;
         }
 

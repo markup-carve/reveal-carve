@@ -259,15 +259,38 @@ test('a start that was destroyed adds nothing to the next one', async () => {
     assert.equal(document.querySelectorAll('.deck-timer').length, 0);
 });
 
+test('a slide that cannot be rendered does not stop the others, also beside a heading like a footnote id', async () => {
+    const { document } = setupDom('<section data-carve><script type="text/template">= fn1\n\n***\n\n= fn2\n\nBAD</script></section>');
+    const render = (text) => {
+        if (text.includes('BAD')) {
+            throw new Error('bad');
+        }
+
+        return `<h1 id="fn1">${text}</h1>`;
+    };
+
+    await plugin().init(fakeDeck(document, { carve: { render } }));
+    assert.equal(document.querySelectorAll('.slides > section').length, 2);
+    assert.equal(document.querySelectorAll('.carve-error').length, 1);
+});
+
 test('the timer waits until the deck is ready, which a destroyed deck never is', async () => {
     const { document } = setupDom('<section data-minutes="5"></section>');
-    const deck = { ...fakeDeck(document, { carve: { timer: 'always' } }), isReady: () => false };
+    let isReady = false;
+    const deck = { ...fakeDeck(document, { carve: { timer: 'always' } }), isReady: () => isReady };
     const instance = plugin();
 
     await instance.init(deck);
     assert.equal(document.querySelectorAll('.deck-timer').length, 0);
     deck.emit('ready');
-    assert.equal(document.querySelectorAll('.deck-timer').length, 1);
+    assert.equal(document.querySelectorAll('.deck-timer').length, 0, 'the event of another deck on the same element');
+    isReady = true;
+    // A later plugin adds slides, and the scroll view wraps them, before the deck is ready.
+    const slides = document.querySelector('.slides');
+    slides.insertAdjacentHTML('beforeend', '<section data-minutes="20"></section>');
+    slides.innerHTML = [...slides.children].map((slide) => `<div class="scroll-page-content">${slide.outerHTML}</div>`).join('');
+    deck.emit('ready');
+    assert.match(document.querySelector('.deck-timer').textContent, /\/ 25 min/);
 
     instance.destroy();
     deck.emit('ready');

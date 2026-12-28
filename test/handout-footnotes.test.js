@@ -68,6 +68,22 @@ test('a definition in left-out notes is printed when visible text uses it, also 
     );
 });
 
+test('left-out notes change nothing about a definition that they do not use', () => {
+    for (const notes of ['Private', 'Private ^[aside]', '`[^x]`', 'Private[^y]\n\n[^y]: y']) {
+        assert.equal(handout(`A\n\n[^x]: unused\n\n%% notes\n${notes}`, { notes: false }), 'A\n\n[^x]: unused\n', notes);
+    }
+});
+
+test('an unused definition keeps the ones it refers to, except those written in left-out notes', () => {
+    const source = 'A\n\n[^x]: see [^y] [^z]\n\n[^y]: why\n\n%% notes\nSaid[^y]\n\n[^z]: private';
+
+    assert.equal(handout(source, { notes: false }), 'A\n\n[^x]: see [^y] \\[^z\\]\n[^y]: why\n');
+});
+
+test('footnotes in a snippet definition, which the writer does not print, do not count', () => {
+    assert.equal(handout('{$s}: Ref[^x] ^[aside]\n\nA^[one]\n\n%% notes\n[^x]: private', { notes: false }), 'A[^1]\n\n[^1]: one\n');
+});
+
 test('a custom notes directive below a definition starts the notes', () => {
     assert.equal(
         handout(slides('A[^a]', 'B\n\n[^a]: alpha\nNOTES:\nPrivate'), { notesDirective: '^NOTES:$', notes: false }),

@@ -20,7 +20,7 @@
 
 import { readLegacyDashSeparator, readRenderers, splitFrontmatter } from './frontmatter-split.js';
 import { managedRenderers } from './renderer-runtime.js';
-import { renderDeck, DEFAULTS, deckSeparator, pageIds } from './slice.js';
+import { deckHeadingIds, renderDeck, DEFAULTS, deckSeparator, pageIds } from './slice.js';
 import { carveRenderer, extensionSpec, missingRenderers, resolveExtensions } from './extensions.js';
 import { setupTabs } from './tabs.js';
 import { setupTimer, stopTimer } from './timer.js';
@@ -309,11 +309,14 @@ function startTimer(deck, config, isAlive) {
         return;
     }
 
-    deck.on('ready', () => {
-        if (isAlive()) {
+    const start = () => {
+        // The event comes from the element, which another deck may have taken over.
+        if (deck.isReady() && isAlive()) {
+            deck.off?.('ready', start);
             setupTimer(deck, config);
         }
-    });
+    };
+    deck.on('ready', start);
 }
 
 /** `isAlive` tells whether the deck still runs once the sources and renderers have loaded. */
@@ -336,12 +339,7 @@ async function convert(deck, isAlive = () => true) {
         texts.push(await sourceOf(section));
     }
 
-    const ids = pageIds(
-        texts.join('\n'),
-        Array.from(deck.getRevealElement().querySelectorAll('[id]'), (element) => element.id),
-    );
-
-    for (const [index, section] of [...sections].entries()) {
+    const decks = [...sections].map((section, index) => {
         // The full parser stays in the build step. The browser reads the
         // renderer list and legacy boundary setting without a YAML library.
         const text = texts[index];
@@ -353,7 +351,16 @@ async function convert(deck, isAlive = () => true) {
             ...config,
             legacyDashSeparator: config.legacyDashSeparator ?? readLegacyDashSeparator(text),
         };
-        const html = renderDeck(entry.source, render, { ...readOptions(section, deckConfig), ids }).join('\n');
+
+        return { section, source: entry.source, render, options: readOptions(section, deckConfig) };
+    });
+    const ids = pageIds(texts.join('\n'), [
+        ...Array.from(deck.getRevealElement().querySelectorAll('[id]'), (element) => element.id),
+        ...decks.flatMap(({ source, render, options }) => deckHeadingIds(source, render, options)),
+    ]);
+
+    for (const { section, source, render, options } of decks) {
+        const html = renderDeck(source, render, { ...options, ids }).join('\n');
         const replacement = document.createElement('div');
         replacement.innerHTML = html;
 

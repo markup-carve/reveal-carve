@@ -7,7 +7,7 @@
  */
 
 import { splitFrontmatter } from './frontmatter-split.js';
-import { unwrapSections, moveCodeAttributes, animateListItems, mapElements, flattenDiagramFences, restoreDataFences, markDiffLines, keepInlineCodeMarkup, pageIds, uniqueIds, copyWithOwnIds } from './slice-html.js';
+import { unwrapSections, moveCodeAttributes, animateListItems, mapElements, flattenDiagramFences, restoreDataFences, markDiffLines, keepInlineCodeMarkup, hasNumberedHeading, pageIds, uniqueIds, copyWithOwnIds } from './slice-html.js';
 export { unwrapSections, moveCodeAttributes, animateListItems, mapElements, flattenDiagramFences, restoreDataFences, markDiffLines, keepInlineCodeMarkup, pageIds, uniqueIds, CODE_ATTRIBUTES, DIAGRAM_CLASSES, DATA_CLASSES } from './slice-html.js';
 
 export const DEFAULTS = {
@@ -765,6 +765,46 @@ function continuationOf(chunk, config) {
 /**
  * Render a whole document to the slide markup that goes inside `.reveal .slides`.
  */
+/** The slides of a deck, grouped by vertical stack. Their footnote definitions move to `definitions`. */
+function slideStacks(source, config, definitions) {
+    const chunks = config.splitAtHeading
+        ? splitAtHeading(source, config.splitAtHeading)
+        : splitSlidesSource(source, config.separator);
+
+    return chunks
+        .map((chunk) => verticalSlides(chunk, config)
+            .map((part) => (config.footnotes === false
+                ? part
+                : extractFootnotes(part, definitions, config.notesDirective).body))
+            .filter((part) => part.trim()))
+        .filter((stack) => stack.length);
+}
+
+/** The heading ids of the slides on which one may read like an id of the engine or a prefixed one. */
+function headingIds(parts, render, config) {
+    return parts.filter(hasNumberedHeading).flatMap((part) => {
+        const { body, notes } = parseSlide(part, config);
+
+        try {
+            return [body, notes].filter(Boolean).flatMap((text) => Array.from(
+                render(stripInSlideRuleMarkers(text)).matchAll(/<(?:h[1-6]|section)\b[^>]*\sid="([^"]+)"/g),
+                ([, id]) => id,
+            ));
+        } catch {
+            // `renderSlide` reports it.
+            return [];
+        }
+    });
+}
+
+/** The ids that headings of a deck take from those that `uniqueIds` may give, for a page made of several decks. */
+export function deckHeadingIds(source, render, options = {}) {
+    source = splitFrontmatter(source).source;
+    const config = { ...DEFAULTS, ...options, separator: deckSeparator(options) };
+
+    return headingIds(slideStacks(source, config, new Map()).flat(), render, config);
+}
+
 /**
  * A marker the build step can put between chapters, so an agenda can list the
  * chapters rather than every slide in them. Invisible to Carve: it is a comment.
@@ -792,19 +832,10 @@ export function renderDeck(source, render, options = {}) {
     source = splitFrontmatter(source).source;
     const config = { ...DEFAULTS, ...options, separator: deckSeparator(options) };
     const definitions = new Map();
-    const chunks = config.splitAtHeading
-        ? splitAtHeading(source, config.splitAtHeading)
-        : splitSlidesSource(source, config.separator);
-    const stacks = chunks
-        .map((chunk) => verticalSlides(chunk, config)
-            .map((part) => (config.footnotes === false
-                ? part
-                : extractFootnotes(part, definitions, config.notesDirective).body))
-            .filter((part) => part.trim()))
-        .filter((stack) => stack.length);
+    const stacks = slideStacks(source, config, definitions);
     const parts = stacks.flat();
     config.definitions = definitions;
-    config.ids ??= pageIds(source);
+    config.ids ??= pageIds(source, headingIds(parts, render, config));
 
     const withAgenda = (part) => (takeDirective(part, config.tocDirective).present
         ? agendaSlides(part, parts, config)

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
 
 import { carveRenderer, extensionSpec, resolveExtensions } from '../src/extensions.js';
-import { animateListItems, moveCodeAttributes, renderDeck } from '../src/slice.js';
+import { animateListItems, moveCodeAttributes, pageIds, renderDeck } from '../src/slice.js';
 import { convert } from '../src/plugin.js';
 import { carve } from './helpers/engine.js';
 import { fakeDeck, setupDom, teardownDom } from './helpers/dom.js';
@@ -196,7 +196,7 @@ test('the theme pairs up to twenty tabs with their panels', () => {
 });
 
 test('a footnote before a heading that reads like its id gets another one', () => {
-    for (const heading of ['= fn1', '## *fn1*!', '- = [fn1](x)', '= fnref 1 %% x\n\n= fn1']) {
+    for (const heading of ['= fn1', '## *fn1*!', '- = [fn1](x)', '= fnref 1 %% x\n\n= fn1', '= [fn1]{.foo}', '= [fn1][r]\n\n[r]: x', '= fn1^[note]']) {
         const page = deck(`A[^x]\n\n***\n\n${heading}\n\n[^x]: X`);
         const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);
 
@@ -228,6 +228,42 @@ test('the copy of a slide with a spoiler has ids of its own', () => {
     assert.equal(new Set(radios.map((radio) => radio.getAttribute('name'))).size, 1);
     assert.notEqual(radios[0].getAttribute('name'), original.querySelector('input').getAttribute('name'));
     assert.ok(radios.every((radio) => copy.querySelector(`label[for="${radio.id}"]`)));
+});
+
+test('a heading below a separator or a notes line counts for the ids', () => {
+    for (const [text, options] of [
+        ['T\n---\n= fn1', { legacyDashSeparator: true }],
+        ['T\n+++\n= fn1', { separator: '\\n\\+\\+\\+\\n' }],
+        ['B\nNOTES:\n= fn1', { notesDirective: '^NOTES:$' }],
+    ]) {
+        const page = deck(`A[^x]\n\n***\n\n${text}\n\n[^x]: X`, options);
+        const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);
+
+        assert.ok(ids.includes('fn1'), text);
+        assert.equal(new Set(ids).size, ids.length, text);
+    }
+});
+
+test('the copy of a slide takes no id that a later slide has', () => {
+    for (const next of ['= s2 Intro', '= [s2 Intro]{.x}', '= [](u) s2 Intro', '{#s2-Intro}\nText']) {
+        const page = deck(`= Intro\n\n[x]{.spoiler}\n\n***\n\n${next}`, { revealSpoilers: true });
+        const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);
+
+        assert.equal(new Set(ids).size, ids.length, next);
+        assert.ok(ids.includes('s2-Intro'), next);
+    }
+});
+
+test('a link in the copy of a slide is not taken for the name of a radio group', () => {
+    const page = deck(`[x]{.spoiler} [jump](#tabs-1)\n\n${TABS}\n\n***\n\n{#tabs-1}\n= Other`, { revealSpoilers: true });
+
+    for (const link of page.querySelectorAll('p > a')) {
+        assert.equal(link.getAttribute('href'), '#tabs-1');
+    }
+});
+
+test('an unquoted id in raw HTML is reserved', () => {
+    assert.ok(pageIds('<p id=s2-fn1>x</p>').used.has('s2-fn1'));
 });
 
 test('the copy of a slide leaves text that looks like an id alone', () => {

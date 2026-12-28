@@ -155,7 +155,7 @@ function revealBlock(block) {
 
     if (flow) {
         return (flow[1].match(/(?:\[[^\]]*\]|[^,[])+/g) ?? [])
-            .map((setting) => `  ${setting.trim().replace(/^(["'])(\w+)\1[ \t]*:[ \t]*/, '$2: ')}`)
+            .map((setting) => `  ${setting.trim().replace(/^(["']?)(\w+)\1\s*:\s*/, '$2: ')}`)
             .join('\n');
     }
 

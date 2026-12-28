@@ -49,6 +49,18 @@ function isSpeakerSlide(deck) {
         && /[?&]receiver(?:&.*)?&postMessageEvents=true/.test(window.location?.search ?? '');
 }
 
+/** The slides that a timer counts, in order. Reveal's scroll view wraps each of them. */
+function timedSlides(deck) {
+    // Reveal takes hidden slides out only after its plugins have started.
+    const counted = (slide) => slide.matches('section')
+        && (deck.getConfig().showHiddenSlides || slide.getAttribute('data-visibility') !== 'hidden');
+
+    const sections = deck.getRevealElement().querySelectorAll('.slides > section, .scroll-page-content > section');
+
+    return [...sections].filter(counted).flatMap((section) => (
+        [...section.children].some((child) => child.matches('section')) ? [...section.children].filter(counted) : [section]));
+}
+
 /**
  * Start the timer of a deck. One that already runs is replaced and keeps its clock.
  *
@@ -65,11 +77,7 @@ export function setupTimer(deck, config = {}) {
     }
 
     const parent = element.parentNode || document.body;
-    // Reveal takes hidden slides out only after its plugins have started.
-    const counted = (slide) => slide.matches('section')
-        && (deck.getConfig().showHiddenSlides || slide.getAttribute('data-visibility') !== 'hidden');
-    const slides = [...element.querySelectorAll('.slides > section')].filter(counted).flatMap((section) => (
-        [...section.children].some((child) => child.matches('section')) ? [...section.children].filter(counted) : [section]));
+    const slides = timedSlides(deck);
     const planned = slides.reduce((sum, slide) => sum + minutesOf(slide), 0);
 
     if (!planned) {

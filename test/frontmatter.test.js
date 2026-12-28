@@ -254,6 +254,7 @@ test('the runtime reads CRLF line ends and YAML comments as the parser does', ()
         'reveal: {renderers: [mermaid, katex], legacyDashSeparator: true}',
         'reveal: { theme: white, "legacyDashSeparator": true, "renderers":["katex"] } # deck\nlang: en',
         'reveal: {\n  renderers: [mermaid], # chart\n  legacyDashSeparator: false,\n}',
+        'reveal: {renderers:\n  [mermaid], legacyDashSeparator: # comment\n  true}',
         'reveal: {}\ntitle: x',
     ]) {
         for (const eol of ['\n', '\r\n']) {

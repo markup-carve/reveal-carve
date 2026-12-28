@@ -42,6 +42,11 @@ function inspect(document, visible, definitions) {
     const blocks = document.children.map((node) => {
         const block = { node, definition: node.type === 'footnote', references: [], links: [], inline: [] };
 
+        // The writer prints neither a snippet's definition nor its text where it is used.
+        if (node.type === 'snippet_definition') {
+            return block;
+        }
+
         eachNode(node, (inner) => {
             if (inner.type === 'footnote_ref') {
                 block.references.push(inner.key);
@@ -62,23 +67,34 @@ function inspect(document, visible, definitions) {
     return { document, visible, blocks };
 }
 
+/** The names in `keys` and those that their definitions refer to, as far as `follow` accepts them. */
+function withNested(keys, definitions, follow = () => true) {
+    const names = new Set(keys);
+
+    // A set also visits what is added while it is walked.
+    for (const key of names) {
+        definitions.get(key)?.references.filter(follow).forEach((nested) => names.add(nested));
+    }
+
+    return names;
+}
+
 /**
- * Drop the definitions that do not count. With parts left out, those are also the ones visible text does not use,
- * directly or through another definition: they may belong to what was left out.
+ * Drop the definitions that do not count: a repeated name, and those that only the parts left out use or hold. A
+ * definition that nothing uses is printed where it stands, with the ones it refers to unless they are left out.
  */
 function keepDefinitions(parts, definitions) {
-    if (parts.some(({ visible }) => !visible)) {
-        const text = parts.filter(({ visible }) => visible)
-            .flatMap(({ blocks }) => blocks.filter(({ definition }) => !definition));
-        const used = new Set(text.flatMap(({ references }) => references));
-
-        // A set also visits what is added while it is walked.
-        for (const key of used) {
-            definitions.get(key)?.references.forEach((nested) => used.add(nested));
-        }
-
-        definitions.forEach((_, key) => used.has(key) || definitions.delete(key));
-    }
+    const keysOf = (blocks) => blocks.filter((block) => block.definition && definitions.get(block.node.key) === block)
+        .map(({ node }) => node.key);
+    const usedBy = (blocks) => blocks.flatMap(({ definition, references }) => (definition ? [] : references));
+    const shown = parts.filter(({ visible }) => visible).flatMap(({ blocks }) => blocks);
+    const omitted = parts.filter(({ visible }) => !visible).flatMap(({ blocks }) => blocks);
+    const held = new Set(keysOf(omitted));
+    const used = withNested(usedBy(shown), definitions);
+    const dropped = withNested([...held, ...usedBy(omitted)], definitions);
+    const unused = keysOf(shown).filter((key) => !used.has(key) && !dropped.has(key));
+    const kept = withNested(unused, definitions, (key) => !held.has(key));
+    dropped.forEach((key) => used.has(key) || kept.has(key) || definitions.delete(key));
 
     for (const part of parts) {
         const kept = part.blocks.filter((block) => (block.definition
