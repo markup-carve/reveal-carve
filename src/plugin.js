@@ -319,12 +319,14 @@ function startTimer(deck, config, isAlive) {
     deck.on('ready', start);
 }
 
-// The running start of each deck; a conversion that outlives it changes nothing more.
+// The running start of each deck, by its element, since reveal hands plugins another object than the page has. A
+// conversion that outlives its start changes nothing more.
 const starts = new WeakMap();
 
 async function convert(deck) {
-    const start = starts.get(deck);
-    const isAlive = () => starts.get(deck) === start;
+    const element = deck.getRevealElement();
+    const start = starts.get(element);
+    const isAlive = () => starts.get(element) === start;
     const hljs = deck.getPlugin?.('highlight')?.hljs;
     if (hljs) {
         registerCarveLanguages(hljs);
@@ -397,25 +399,31 @@ async function convert(deck) {
 const plugin = () => {
     let current = null;
 
+    const end = () => {
+        const element = current?.deck.getRevealElement();
+
+        if (element && starts.get(element) === current) {
+            starts.delete(element);
+        }
+
+        current = null;
+    };
+
     return {
         id: 'carve',
 
         init(deck) {
-            if (current) {
-                starts.delete(current);
-            }
-
-            current = deck;
-            starts.set(deck, {});
+            end();
+            current = { deck };
+            starts.set(deck.getRevealElement(), current);
 
             return convert(deck);
         },
 
         destroy() {
             if (current) {
-                stopTimer(current);
-                starts.delete(current);
-                current = null;
+                stopTimer(current.deck);
+                end();
             }
         },
 

@@ -306,7 +306,8 @@ test('a conversion that outlives the deck starts no timer', async () => {
     document.querySelector('.slides').insertAdjacentHTML('beforeend', '<section data-carve="a.crv"></section>');
     globalThis.fetch = async () => ({ ok: true, text: async () => 'A' });
     assert.equal(instance.convert, convert);
-    const converting = instance.convert(deck);
+    // Reveal hands plugins another object than the page has.
+    const converting = instance.convert({ ...deck });
 
     instance.destroy();
     await converting;
