@@ -319,8 +319,12 @@ function startTimer(deck, config, isAlive) {
     deck.on('ready', start);
 }
 
-/** `isAlive` tells whether the deck still runs once the sources and renderers have loaded. */
-async function convert(deck, isAlive = () => true) {
+// The running start of each deck; a conversion that outlives it changes nothing more.
+const starts = new WeakMap();
+
+async function convert(deck) {
+    const start = starts.get(deck);
+    const isAlive = () => starts.get(deck) === start;
     const hljs = deck.getPlugin?.('highlight')?.hljs;
     if (hljs) {
         registerCarveLanguages(hljs);
@@ -391,33 +395,33 @@ async function convert(deck, isAlive = () => true) {
 }
 
 const plugin = () => {
-    // The current start; a conversion that outlives it changes nothing more.
     let current = null;
 
     return {
         id: 'carve',
 
         init(deck) {
-            const start = { deck };
-            current = start;
+            if (current) {
+                starts.delete(current);
+            }
 
-            return convert(deck, () => start === current);
+            current = deck;
+            starts.set(deck, {});
+
+            return convert(deck);
         },
 
         destroy() {
             if (current) {
-                stopTimer(current.deck);
+                stopTimer(current);
+                starts.delete(current);
                 current = null;
             }
         },
 
         // Exposed through Reveal.getPlugin('carve') so slides added later can be
         // converted with the same settings.
-        convert(deck) {
-            const start = current;
-
-            return convert(deck, () => start === current);
-        },
+        convert,
         renderDeck,
     };
 };

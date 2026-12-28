@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import plugin, { ensureFooter, protectCallouts } from '../src/plugin.js';
+import plugin, { convert, ensureFooter, protectCallouts } from '../src/plugin.js';
 import { fakeDeck, fakeEngine, setupDom, teardownDom } from './helpers/dom.js';
 
 afterEach(teardownDom);
@@ -305,6 +305,7 @@ test('a conversion that outlives the deck starts no timer', async () => {
     await instance.init(deck);
     document.querySelector('.slides').insertAdjacentHTML('beforeend', '<section data-carve="a.crv"></section>');
     globalThis.fetch = async () => ({ ok: true, text: async () => 'A' });
+    assert.equal(instance.convert, convert);
     const converting = instance.convert(deck);
 
     instance.destroy();
