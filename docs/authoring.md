@@ -99,8 +99,8 @@ own. Pass `footnotes: false` to leave the source alone.
 The handout resolves footnotes for the whole deck too. A definition stays on the
 slide it is written on, where a Markdown reader finds it from any slide, and the
 first definition of a name counts. Inline footnotes are numbered through the deck.
-With `--no-notes`, only definitions that the visible text uses are printed. One
-written in the speaker notes then stands on its slide without the notes.
+With `--no-notes`, a definition that only the speaker notes use is left out, and one
+written in the notes that visible text uses stands on its slide without the notes.
 
 From JavaScript, `buildHandout` with a plain `toMarkdown` function converts every
 slide on its own, so a reference to a definition on another slide stays plain text.
