@@ -148,9 +148,17 @@ export function readLegacyDashSeparator(source) {
     return /^\s+legacyDashSeparator[ \t]*:[ \t]*true[ \t]*$/m.test(revealBlock(block));
 }
 
-/** The indented lines under `reveal:`, without YAML comments and carriage returns. */
+/** The settings under `reveal:` as indented lines, without YAML comments and carriage returns. */
 function revealBlock(block) {
     const lines = block.split(/\r?\n/).map((line) => line.replace(/(?:^|[ \t])#.*$/, ''));
+    const flow = /^reveal[ \t]*:\s*\{([^{}]*)\}[ \t]*$/m.exec(lines.join('\n'));
+
+    if (flow) {
+        return (flow[1].match(/(?:\[[^\]]*\]|[^,[])+/g) ?? [])
+            .map((setting) => `  ${setting.trim().replace(/^(["']?)(\w+)\1\s*:\s*/, '$2: ')}`)
+            .join('\n');
+    }
+
     const start = lines.findIndex((line) => /^reveal[ \t]*:[ \t]*$/.test(line)) + 1;
     const end = lines.findIndex((line, index) => index >= start && /^\S/.test(line));
 

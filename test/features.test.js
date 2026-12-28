@@ -526,3 +526,25 @@ test('a heading starting with a dash is escaped too', () => {
 
     assert.ok(slides[0].includes('- \\- odd title'));
 });
+
+test('an agenda stays on the slide when the slide has notes', () => {
+    const render = (text) => `<p>${text}</p>`;
+
+    for (const mode of ['', ': chapters']) {
+        const source = `%% chapter: Start\n\n= Agenda\n\n%% toc${mode}\n\n%% notes\nSay hi\n\n***\n\n%% chapter: Next\n\n= Next`;
+        const [body, notes] = renderDeck(source, render)[0].split('<aside class="notes">');
+
+        assert.match(body, /\{\.toc-list\}\n- Next/);
+        assert.match(notes, /Say hi/);
+        assert.doesNotMatch(notes, /Next/);
+    }
+});
+
+test('an agenda of several slides keeps the notes on the first one', () => {
+    const others = Array.from({ length: 5 }, (_, index) => `\n\n***\n\n= S${index}`).join('');
+    const slides = renderDeck(`= Agenda\n\n%% toc\n\n%% notes\nSay hi${others}`, (text) => text, { tocPerSlide: 3 });
+
+    assert.match(slides[0], /- S2\n<aside class="notes">\nSay hi\n<\/aside>/);
+    assert.match(slides[1], /- S3\n- S4/);
+    assert.doesNotMatch(slides[1], /notes/);
+});

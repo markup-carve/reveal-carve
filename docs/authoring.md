@@ -96,9 +96,14 @@ points at. reveal-carve collects the definitions and gives each one to the slide
 that references it. An unreferenced definition is dropped rather than shown on its
 own. Pass `footnotes: false` to leave the source alone.
 
-The handout does not collect them. There a reference to a definition on another
-slide stays plain text, and a definition that only the speaker notes use still
-prints when it stands on a visible slide, also with `--no-notes`.
+The handout resolves footnotes for the whole deck too. A definition stays on the
+slide it is written on, where a Markdown reader finds it from any slide, and the
+first definition of a name counts. Inline footnotes are numbered through the deck.
+With `--no-notes`, a definition that only the speaker notes use is left out, and one
+written in the notes that visible text uses stands on its slide without the notes.
+
+From JavaScript, `buildHandout` with a plain `toMarkdown` function converts every
+slide on its own, so a reference to a definition on another slide stays plain text.
 
 ### Tabs and code groups from the keyboard
 
@@ -106,6 +111,9 @@ On a slide carrying a tab group or a code group, the up and down keys step
 through its panels. Left and right stay with the deck, and once the group is at
 its last panel, down moves the deck on as usual - so a speaker with a clicker
 never has to reach for the mouse, and never gets stuck cycling one slide.
+
+The theme shows the panels of the first 20 tabs in a group. Later tabs have no
+visible panel, so split a larger group.
 
 `tabs`, `details` and `spoiler` are markup too: the theme styles them, and the
 demo site ships about thirty lines of script to make spoilers reveal. Copy that

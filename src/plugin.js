@@ -20,7 +20,7 @@
 
 import { readLegacyDashSeparator, readRenderers, splitFrontmatter } from './frontmatter-split.js';
 import { managedRenderers } from './renderer-runtime.js';
-import { renderDeck, DEFAULTS, deckSeparator, pageIds } from './slice.js';
+import { deckHeadingIds, renderDeck, DEFAULTS, deckSeparator, pageIds } from './slice.js';
 import { carveRenderer, extensionSpec, missingRenderers, resolveExtensions } from './extensions.js';
 import { setupTabs } from './tabs.js';
 import { setupTimer, stopTimer } from './timer.js';
@@ -301,8 +301,33 @@ export function ensureFooter(deck, config) {
     parent.insertBefore(footer, element.nextSibling);
 }
 
-/** `isAlive` tells whether the deck still runs once the sources and renderers have loaded. */
-async function convert(deck, isAlive = () => true) {
+/** Reveal tells no plugin about a deck that is destroyed while it loads, so the timer waits until the deck is ready. */
+function startTimer(deck, config, isAlive) {
+    if (deck.isReady?.() !== false) {
+        setupTimer(deck, config);
+
+        return;
+    }
+
+    const start = () => {
+        // The event comes from the element, which another deck may have taken over.
+        if (deck.isReady() && isAlive()) {
+            deck.off?.('ready', start);
+            setupTimer(deck, config);
+        }
+    };
+    deck.on('ready', start);
+}
+
+// The running start of each deck. Reveal hands plugins another object than the page has, and two decks can follow each
+// other on one element, but this method is the same one for a deck everywhere. A conversion that outlives its start
+// changes nothing more.
+const starts = new WeakMap();
+
+async function convert(deck) {
+    const key = deck.getRevealElement;
+    const start = starts.get(key);
+    const isAlive = () => starts.get(key) === start;
     const hljs = deck.getPlugin?.('highlight')?.hljs;
     if (hljs) {
         registerCarveLanguages(hljs);
@@ -321,12 +346,7 @@ async function convert(deck, isAlive = () => true) {
         texts.push(await sourceOf(section));
     }
 
-    const ids = pageIds(
-        texts.join('\n'),
-        Array.from(deck.getRevealElement().querySelectorAll('[id]'), (element) => element.id),
-    );
-
-    for (const [index, section] of [...sections].entries()) {
+    const decks = [...sections].map((section, index) => {
         // The full parser stays in the build step. The browser reads the
         // renderer list and legacy boundary setting without a YAML library.
         const text = texts[index];
@@ -338,7 +358,16 @@ async function convert(deck, isAlive = () => true) {
             ...config,
             legacyDashSeparator: config.legacyDashSeparator ?? readLegacyDashSeparator(text),
         };
-        const html = renderDeck(entry.source, render, { ...readOptions(section, deckConfig), ids }).join('\n');
+
+        return { section, source: entry.source, render, options: readOptions(section, deckConfig) };
+    });
+    const ids = pageIds(texts.join('\n'), [
+        ...Array.from(deck.getRevealElement().querySelectorAll('[id]'), (element) => element.id),
+        ...decks.flatMap(({ source, render, options }) => deckHeadingIds(source, render, options)),
+    ]);
+
+    for (const { section, source, render, options } of decks) {
+        const html = renderDeck(source, render, { ...options, ids }).join('\n');
         const replacement = document.createElement('div');
         replacement.innerHTML = html;
 
@@ -363,29 +392,39 @@ async function convert(deck, isAlive = () => true) {
 
     ensureFooter(deck, config);
     setupTabs(deck, config);
-    setupTimer(deck, config);
+    startTimer(deck, config, isAlive);
     protectCallouts(deck);
     markDiffs(deck);
 }
 
 const plugin = () => {
-    // The current start; a conversion that outlives it changes nothing more.
     let current = null;
+
+    const end = () => {
+        const key = current?.deck.getRevealElement;
+
+        if (key && starts.get(key) === current) {
+            starts.delete(key);
+        }
+
+        current = null;
+    };
 
     return {
         id: 'carve',
 
         init(deck) {
-            const start = { deck };
-            current = start;
+            end();
+            current = { deck };
+            starts.set(deck.getRevealElement, current);
 
-            return convert(deck, () => start === current);
+            return convert(deck);
         },
 
         destroy() {
             if (current) {
                 stopTimer(current.deck);
-                current = null;
+                end();
             }
         },
 

@@ -8,6 +8,8 @@
 
 import { splitFrontmatter } from './frontmatter-split.js';
 
+import { convertParts } from './handout-footnotes.js';
+
 import {
     asListItemText, chapterTitles, DEFAULTS, deckMinutes, deckSeparator, parseSlide, splitSlidesSource,
     stripInSlideRuleMarkers, verticalSlides,
@@ -15,7 +17,8 @@ import {
 
 /**
  * @param {string} source Carve source of a whole deck
- * @param {(text: string) => string} toMarkdown Carve's Markdown renderer
+ * @param {(text: string) => string} toMarkdown Carve's Markdown renderer; with the `parse` and `write` of
+ *     `markdownWriter`, footnotes are resolved and numbered for the whole deck, otherwise per slide
  * @param {object} [options]
  * @param {boolean} [options.notes] Include speaker notes, default true
  * @param {string} [options.notesLabel] Prefix for the notes block
@@ -32,8 +35,10 @@ export function buildHandout(source, toMarkdown, options = {}) {
 
     // `%% toc` fills a slide in the deck; in a document the same directive has to
     // produce the list itself, or the handout carries an empty Agenda heading.
-    const plan = deckMinutes(source, config);
-    const titles = chapterTitles(slides);
+    const parsed = slides.map((chunk) => parseSlide(chunk, config));
+    const hasAgenda = parsed.some((slide) => slide.toc);
+    const plan = hasAgenda ? deckMinutes(source, config) : null;
+    const titles = hasAgenda ? chapterTitles(slides) : null;
 
     const entry = (text, minutes) => `- ${asListItemText(text)}${minutes ? ` (${minutes} min)` : ''}`;
 
@@ -46,14 +51,14 @@ export function buildHandout(source, toMarkdown, options = {}) {
     const chapterAgendaList = (index) => {
         const totals = new Map();
 
-        slides.forEach((chunk, position) => {
+        parsed.forEach(({ minutes }, position) => {
             const title = titles.get(position);
 
             if (!title || position === index) {
                 return;
             }
 
-            totals.set(title, (totals.get(title) || 0) + parseSlide(chunk, config).minutes);
+            totals.set(title, (totals.get(title) || 0) + minutes);
         });
 
         return [...totals].map(([title, minutes]) => entry(title, minutes));
@@ -61,13 +66,15 @@ export function buildHandout(source, toMarkdown, options = {}) {
 
     const agenda = (index, mode) => (mode === 'chapters' ? chapterAgendaList(index) : slideAgenda(index)).join('\n');
 
-    return slides
-        .map((chunk, index) => {
-            const slide = parseSlide(chunk, config);
+    const converted = convertSlides(parsed, toMarkdown, { includeNotes, footnotes: config.footnotes });
+
+    return parsed
+        .map((slide, index) => {
+            const { body, notes } = converted[index];
             const parts = [];
 
-            if (slide.body) {
-                parts.push(toMarkdown(stripInSlideRuleMarkers(slide.body)).trim());
+            if (body) {
+                parts.push(body);
             }
 
             if (slide.toc) {
@@ -78,14 +85,10 @@ export function buildHandout(source, toMarkdown, options = {}) {
                 }
             }
 
-            if (includeNotes && slide.notes) {
-                const notes = toMarkdown(stripInSlideRuleMarkers(slide.notes))
-                    .trim()
-                    .split('\n')
-                    .map((line) => (line ? `> ${line}` : '>'))
-                    .join('\n');
+            if (notes) {
+                const quoted = notes.split('\n').map((line) => (line ? `> ${line}` : '>')).join('\n');
 
-                parts.push(`${label}\n\n${notes}`);
+                parts.push(includeNotes ? `${label}\n\n${quoted}` : notes);
             }
 
             return parts.join('\n\n');
@@ -93,4 +96,17 @@ export function buildHandout(source, toMarkdown, options = {}) {
         .filter(Boolean)
         .join('\n\n---\n\n')
         .concat('\n');
+}
+
+/** The Markdown of every slide's body and notes. Notes that are left out give the definitions visible text uses. */
+function convertSlides(slides, toMarkdown, { includeNotes, footnotes }) {
+    const parts = slides.flatMap(({ body, notes }) => [
+        { text: stripInSlideRuleMarkers(body), visible: true },
+        { text: stripInSlideRuleMarkers(notes), visible: includeNotes },
+    ]);
+    const markdown = footnotes !== false && toMarkdown.parse && toMarkdown.write
+        ? convertParts(parts, toMarkdown)
+        : parts.map(({ text, visible }) => (visible && text ? toMarkdown(text).trim() : ''));
+
+    return slides.map((_, index) => ({ body: markdown[index * 2], notes: markdown[index * 2 + 1] }));
 }
