@@ -1,0 +1,383 @@
+= Title {.x}
+~~
+# Head {#id}
+~~
+=== Three *b* /i/
+~~
+a *strong* b /emph/ c {*x*} {/y/}
+~~
+a {_u_} b {~s~} c {=h=} d {^s^} e {,s,} f {+i+} g {-d-} h
+~~
+a {_u_}{.c} b {=h=}{.c} *b*{.c} [span]{.c #i k=v k2="v w"} x
+~~
+a */both/* x /*both*/ y
+~~
+{.c #id key=val k="v" :note lang}
+para
+~~
+[text](https://e.x "Title") and [t](/u){.c} and <https://e.x> and <a@b.c>
+~~
+![alt](a.png "T"){width=3} and ![alt][ref]
+
+[ref]: /url "Title" {.c}
+~~
+[text][ref] and [ref][]
+
+[ref]: /url
+~~
+Text[^n] and ^[inline *b*].
+
+[^n]: note
+  more
+~~
+See [@doe2020, p. 3] and [see @a; -@b].
+~~
+= Title {#t}
+
+See </#t> and </other#x> and [x](#t).
+~~
+*[HTML]: Hyper Text
+
+HTML here
+~~
+- a
+  - b
+* c
++ d
+~~
+1. a
+2. b
+~~
+1) a
+2) b
+~~
+. a
+. b
+~~
+a. x
+b. y
+~~
+i. x
+ii. y
+~~
+A) x
+B) y
+~~
+- [ ] a
+- [x] b
+- [X] b
+- [-] c
+- [_] d
+- [>] e
+- [/] f
+- [!] g
+- [?] h
+~~
+-{.c} a
+-{.c} [ ] b
+~~
+1.{.c} b
+~~
+:: Term
+:: Term2 *b*
+: Desc
+  more
+: Desc2
+~~
+> quote *b*
+> > nested
+^ Caption by *me*
+~~
+```js {.x}
+let a = 1;
+```
+~~
+```js "file.js" [label] {linenos=1}
+let a = 1; // <1>
+```
+^ Listing
+~~
+```php
+$a = 1; <1>
+b <2>
+```
+<1> one
+<2> two
+~~
+| a | b |
+|= H | C |
+~~
+|= H |= C |
+| a | b |
++ | c |
+~~
+|= H |={>} C |={<} L |={~} M |={^} t |={v} b |={>^} x |
+| a | b | c | d | e | f | g |
+~~
+|{>} a |{<} b |{~} c |{^} d |{v} e |{>v} f |
+~~
+| a | < |
+| ^ | c |
+|= h |=< |
+|=^ | c |
+~~
+|{.c} a |={.d} b |{> .e} c |{#i k=v} d |
+~~
+| a | b |{.row}
+| c | d | {.row}
+^ Table cap
+~~
+{header-rows=1}
+| a | b |
+| c | d |
+~~
+| a \| b | `x|y` | *c* |
+~~
+::: note
+text
+:::
+~~
+::: note "Title *b*" {.c}
+text
+:::
+~~
+:::: outer {#i}
+::: inner [label]
+x
+:::
+::::
+~~
+::: [label]
+x
+:::
+~~
+::: figure
+![a](b.png)
+:::
+^ Fig
+~~
+::: |
+line one
+  line two
+:::
+~~
+Press :kbd[Ctrl]{.c} and :abbr[HTML]{title="x"}.
+~~
+::youtube[dQw4]{title="x"}
+~~
+Math $`x^2` and $$`y` z.
+~~
+$$`y`
+~~
+```=math
+x
+```
+~~
+a %% comment
+b {% inline %} c
+%% whole line
+d
+~~
+%%%
+block
+%%%
+~~
+---
+title: x
+tags: [a, b]
+---
+
+p
+~~
+---toml
+a = 1
+---
+
+p
+~~
+{#m}
+---yaml
+k: v
+---
+~~
+p
+
+---json
+{"a": 1}
+---
+~~
+{{ file.crv }}
+~~
+{{ file.crv #sec @shift:1 @lines:"1-2" }}
+~~
+{{ "my file.crv" @code:js }}
+~~
+a {{ file.crv }} b
+~~
+a
+
+***
+
+b
+~~
+```=html
+<b>x</b>
+```
+~~
+a `<b>`{=html} b `code`{.c} c ``a`b`` d !`lit` e
+~~
+a \* b \_ c \[ d \\ e
+~~
+a\
+b
+~~
+"q" 'q' a -- b --- c ... d -> e <- f => g <-> h != i <= j >= k (c) +- l 1/2 x
+~~
+{$v}: some *value*
+
+Use {{ $v }} here.
+~~
+@user and #tag and :smile: x
+~~
+a [Tab]{kbd} b [x]{abbr="y"} c [t]{time=1}
+~~
+a {>note<} b {# c #} d
+~~
+%% #region intro
+x
+%% #endregion
+~~
+a {~old~>new~} b
+~~
+a {-old-}{+new+} b
+~~
+- a
++
+  b
+~~
+- a
+
+  b
++ c
+~~
+> - a
+>   - b
+> 1. c
+~~
+{table}
+```csv
+a,b
+1,2
+```
+~~
+{.diff}
+```js
++a
+-b
+```
+~~
+```carve
+|={>} C | *b* |
+@user :kbd[x]
+```
+~~
+a & b < c > d &amp; &copy; x
+~~
+a&nbsp;b\ c
+~~
+^ lone
+~~
+![a](b.png)
+^ Cap {.c}
+~~
+[a b](</x y>) z [q](<x>)
+~~
+- > a
+  > b
+c
+~~
+- a
+{c}
+%%
+~~
+-   ```
+    x
+     y
+    ```
+~~
+  - = a
+- b
+~~
+- > q
+
+  p
+- ```
+  code
+  ```
+  p2
+~~
+```
+code
+~~
+::: glossary>
+q
+:::
+~~
+::: note "Title"
+text
+:::
+~~
+= Title
+%% note
+  continues
+~~
+---JSON
+{"a": 1}
+---
+
+text
+~~
+a
+
+---JSON
+{}
+---
+~~
+{table}
+```csv
+a,"b ""q"" c",d
+```
+~~
+{table}
+```tsv
+a	b,c
+1	2
+```
+~~
+`a\*b` and [x](/a\(b) and \[not a span]{.c}
+~~
+[s]{} and [s]{}{.b} and *a*{} and a {} b
+~~
+a
+{*x
+%% c
+*} b
+~~
+> - :: t
+>      - x
+~~
+[^n]: {#a}
+  # First
+
+[^n] </#a>
+~~
+*a*{%%}a*
+~~
+{$v}: X
+
+a {{ $v }}{.c}
+~~
+> v. x
+>
+> {x}
+> vi. y

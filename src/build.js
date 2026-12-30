@@ -15,6 +15,18 @@ import { readFrontmatter, mergeDeckOptions, FrontmatterError } from './frontmatt
 import { rendererAssets } from './renderers.js';
 import { renderDeck } from './slice.js';
 
+// Pages without theme.css need these too; keep them equal to the rules at its end.
+const HIGHLIGHT_GAPS = `.reveal .hljs-operator { color: #fd971f; font-weight: 700; }
+:where(.reveal :is(.language-carve, .language-crv) .hljs-attr) { color: #e6db74; }
+:where(.reveal :is(.language-carve, .language-crv) .hljs-function) { color: #66d9ef; }
+:where(.reveal :is(.language-carve, .language-crv) .hljs-number) { color: #ae81ff; }
+:where(.reveal :is(.language-carve, .language-crv) .hljs-punctuation) { color: #fd971f; }
+:where(.reveal .hljs-table-boundary) { color: #90908a; }
+:where(.reveal .hljs-table-header) { color: #66d9ef; font-weight: 700; }
+:where(.reveal .hljs-table-alignment) { color: #fd971f; font-weight: 700; }
+:where(.reveal .hljs-table-span) { color: #ae81ff; font-weight: 700; }
+:where(.reveal .hljs-table-continuation) { color: #a6e22e; font-weight: 700; }`;
+
 // reveal themes make a list inline-block so a short one centers; a list right
 // after another then shared its line. The second one is block-level instead,
 // still shrink-wrapped and centered. Lists nested in an item are block-level already.
@@ -237,7 +249,7 @@ function page(slides, options) {
 <link rel="stylesheet" href="${stamp(`${revealBase}/reveal.css`)}">
 <link rel="stylesheet" data-carve-theme="light" href="${stamp(`${revealBase}/theme/${theme}.css`)}"${darkTheme && defaultDark ? ' disabled' : ''}>
 <link rel="stylesheet" href="${stamp(`${revealBase}/plugin/highlight/monokai.css`)}">
-<style>.reveal .hljs-operator { color: #fd971f; font-weight: 700; }
+<style>${HIGHLIGHT_GAPS}
 ${ADJACENT_LISTS}</style>
 ${extraStyles}
 ${darkStyles}
