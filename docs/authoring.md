@@ -112,6 +112,8 @@ through its panels. Left and right stay with the deck, and once the group is at
 its last panel, down moves the deck on as usual - so a speaker with a clicker
 never has to reach for the mouse, and never gets stuck cycling one slide.
 
+Tabs, folded details and spoilers inside a panel open before the next panel shows.
+
 The theme shows the panels of the first 20 tabs in a group. Later tabs have no
 visible panel, so split a larger group.
 
