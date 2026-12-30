@@ -13,7 +13,7 @@ import { registerCarveLanguages } from '../src/highlight.js';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const parse = (body) => parseHTML(`<html><head></head><body>${body}</body></html>`);
 
-const constructs = read('./fixtures/highlight-constructs.txt').trimEnd().split('\n~~\n');
+const constructs = read('./fixtures/highlight-constructs.txt').replaceAll('\r\n', '\n').trimEnd().split('\n~~\n');
 const monokai = read('../node_modules/reveal.js/dist/plugin/highlight/monokai.css');
 
 // Scopes that stay at the code color on purpose.
@@ -78,4 +78,12 @@ for (const [name, css] of [['theme.css', () => read('../src/theme.css')], ['a bu
 test('a built page and theme.css carry the same highlight rules', () => {
     const rules = (css) => css.split('\n').filter((line) => line.includes('.hljs-'));
     assert.deepEqual(rules(builtPageStyle()), rules(read('../src/theme.css')));
+});
+
+test('a weight outranks the font reset reveal puts on every span', () => {
+    const weights = read('../src/theme.css').split('\n').filter((line) => /hljs-table.*font-weight/.test(line));
+    assert.equal(weights.length, 4);
+    for (const line of weights) {
+        assert.match(line, /^span:where\(/);
+    }
 });

@@ -1236,13 +1236,14 @@ body.reveal-viewport.speaker-view .deck-timer,
 
 /* The bundled Monokai stylesheet leaves operator tokens at the plain code color. */
 .reveal .hljs-operator { color: #fd971f; font-weight: 700; }
-/* Scopes of a Carve block that Monokai has no rule for. No specificity, so a highlight theme that styles one wins. */
+/* Scopes of a Carve block that Monokai has no rule for. Below one class of specificity, so a highlight theme that
+   styles one wins; `span` lifts a weight over the font reset in reveal's reset.css. */
 :where(.reveal :is(.language-carve, .language-crv) .hljs-attr) { color: #e6db74; }
 :where(.reveal :is(.language-carve, .language-crv) .hljs-function) { color: #66d9ef; }
 :where(.reveal :is(.language-carve, .language-crv) .hljs-number) { color: #ae81ff; }
 :where(.reveal :is(.language-carve, .language-crv) .hljs-punctuation) { color: #fd971f; }
 :where(.reveal .hljs-table-boundary) { color: #90908a; }
-:where(.reveal .hljs-table-header) { color: #66d9ef; font-weight: 700; }
-:where(.reveal .hljs-table-alignment) { color: #fd971f; font-weight: 700; }
-:where(.reveal .hljs-table-span) { color: #ae81ff; font-weight: 700; }
-:where(.reveal .hljs-table-continuation) { color: #a6e22e; font-weight: 700; }
+span:where(.reveal .hljs-table-header) { color: #66d9ef; font-weight: 700; }
+span:where(.reveal .hljs-table-alignment) { color: #fd971f; font-weight: 700; }
+span:where(.reveal .hljs-table-span) { color: #ae81ff; font-weight: 700; }
+span:where(.reveal .hljs-table-continuation) { color: #a6e22e; font-weight: 700; }

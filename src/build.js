@@ -22,10 +22,10 @@ const HIGHLIGHT_GAPS = `.reveal .hljs-operator { color: #fd971f; font-weight: 70
 :where(.reveal :is(.language-carve, .language-crv) .hljs-number) { color: #ae81ff; }
 :where(.reveal :is(.language-carve, .language-crv) .hljs-punctuation) { color: #fd971f; }
 :where(.reveal .hljs-table-boundary) { color: #90908a; }
-:where(.reveal .hljs-table-header) { color: #66d9ef; font-weight: 700; }
-:where(.reveal .hljs-table-alignment) { color: #fd971f; font-weight: 700; }
-:where(.reveal .hljs-table-span) { color: #ae81ff; font-weight: 700; }
-:where(.reveal .hljs-table-continuation) { color: #a6e22e; font-weight: 700; }`;
+span:where(.reveal .hljs-table-header) { color: #66d9ef; font-weight: 700; }
+span:where(.reveal .hljs-table-alignment) { color: #fd971f; font-weight: 700; }
+span:where(.reveal .hljs-table-span) { color: #ae81ff; font-weight: 700; }
+span:where(.reveal .hljs-table-continuation) { color: #a6e22e; font-weight: 700; }`;
 
 // reveal themes make a list inline-block so a short one centers; a list right
 // after another then shared its line. The second one is block-level instead,
