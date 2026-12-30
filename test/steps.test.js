@@ -273,3 +273,13 @@ test('a panel opens its details and spoilers before the next panel', () => {
     assert.deepEqual(down, ['g-0', 'g-0 details', 'g-0 details spoiler', 'g-1 details spoiler']);
     assert.deepEqual(up, down);
 });
+
+test('a slide or a page element that looks like a group itself keeps the steps', () => {
+    for (const [before, after] of [['<section class="tabs">', '</section>'],
+        ['<details open><section>', '</section></details>']]) {
+        const { document } = setupDom(`${before}${group('g', 'one', 'two')}${after}`);
+
+        assert.equal(stepsOn(document.querySelector('section')).length, 1, before);
+        teardownDom();
+    }
+});

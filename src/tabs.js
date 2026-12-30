@@ -120,13 +120,15 @@ function asFragments(deck, group) {
     }
 
     const slide = group.closest('section');
+    const panels = panelsOf(group);
 
     tabs.slice(1).forEach((tab, offset) => {
         const marker = document.createElement('span');
         marker.className = 'fragment carve-tab-step';
         marker.dataset.tabIndex = String(offset + 1);
         marker.setAttribute('aria-hidden', 'true');
-        group.appendChild(marker);
+        // Reveal steps in document order: what a panel holds comes before the marker of the next one.
+        group.insertBefore(marker, panels[offset + 1] ?? null);
     });
 
     const sync = () => {

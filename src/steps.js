@@ -89,16 +89,22 @@ function inHiddenPanel(node) {
  * Every step on a slide, in the order they appear in it.
  */
 export function stepsOn(slide) {
-    return slide ? stepsIn(slide, null) : [];
+    return slide ? stepsIn(slide) : [];
 }
 
-/** The steps below `root`; `owner` is `root` when it has steps of its own. */
-function stepsIn(root, owner) {
+/** The steps below `root`, which may itself match, as may an element around the deck. */
+function stepsIn(root) {
+    const nested = (node) => {
+        const around = node.parentElement.closest(INTERACTIVE);
+
+        return around && around !== root && root.contains(around);
+    };
+
     return [...root.querySelectorAll(INTERACTIVE)]
-        .filter((node) => node.parentElement.closest(INTERACTIVE) === owner && !inHiddenPanel(node))
+        .filter((node) => !nested(node) && !inHiddenPanel(node))
         .flatMap((node) => {
             const own = ownSteps(node);
-            const inner = stepsIn(node, node);
+            const inner = stepsIn(node);
 
             if (node.matches('details, .spoiler')) {
                 return [...own, ...inner];
