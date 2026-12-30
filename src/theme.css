@@ -478,8 +478,8 @@
    is matched by position instead: panel three belongs to radio three. CSS
    cannot compare positions, so the pairs are listed, up to twenty. Only direct
    children count, so a group inside a panel does not switch the outer one. */
-.reveal .tabs .tabs-panel,
-.reveal .code-group .code-group-panel {
+.reveal .tabs > .tabs-panel,
+.reveal .code-group > .code-group-panel {
     display: none;
 }
 

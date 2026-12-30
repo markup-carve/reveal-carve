@@ -273,10 +273,13 @@ export function carveRenderer(engine, bundles, options = {}) {
     return (text) => themeTabs(engine.render(text, renderOptions));
 }
 
+const TAB_PANEL = /<div(?: [^\s=">]+(?:="[^"]*")?)*? class="tab-panel(?=(?:\s[^"]*)?"(?: [^\s=">]+(?:="[^"]*")?)*? role=")/g;
+
 /**
  * The 0.2 tabs are radio groups without classes; the theme styles radio tabs by
  * `tabs-radio`, `tabs-label` and `tabs-panel`, so those are added. From Carve
- * 0.2.4 on, a panel carries the id, classes and language of its tab.
+ * 0.2.4 on, a panel carries the id, classes and language of its tab. A panel
+ * always has a role, which tells it from a box with the class `tab-panel`.
  */
 export function themeTabs(html) {
     if (!/class="(?:[^"]*\s)?tabs[\s"]/.test(html)) {
@@ -286,7 +289,7 @@ export function themeTabs(html) {
     return html
         .replace(/<input type="radio" name="(tabs-\d+)"/g, '<input type="radio" class="tabs-radio" name="$1"')
         .replace(/<label for="(tabs-\d+-\d+)"/g, '<label class="tabs-label" for="$1"')
-        .replace(/<div(?: [^\s=">]+(?:="[^"]*")?)*? class="tab-panel(?=[\s"])/g, '$& tabs-panel');
+        .replace(TAB_PANEL, '$& tabs-panel');
 }
 
 /**

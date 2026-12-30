@@ -205,10 +205,12 @@ test('a tab with its own id, class and language keeps the theme classes', () => 
     const html = themeTabs('<div class="tabs" role="group"><input type="radio" name="tabs-1" id="tabs-1-0" checked>'
         + '<label for="tabs-1-0" lang="de">A</label>'
         + '<div id="x" class="tab-panel wide" data-k="1" lang="de" role="group"><p>x</p></div>'
-        + '<div class="tab-panel" role="group"><p>y</p></div><div class="tab-panels">z</div></div>');
+        + '<div class="tab-panel" role="group"><p>y</p></div><div class="tab-panels">z</div>'
+        + '<div id="own" class="tab-panel wide"><p>box</p></div></div>');
 
     assert.match(html, /<label class="tabs-label" for="tabs-1-0" lang="de">A</);
     assert.match(html, /<div id="x" class="tab-panel tabs-panel wide" data-k="1" lang="de" role="group">/);
     assert.match(html, /<div class="tab-panel tabs-panel" role="group"><p>y/);
     assert.match(html, /<div class="tab-panels">z/);
+    assert.match(html, /<div id="own" class="tab-panel wide"><p>box/);
 });
