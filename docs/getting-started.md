@@ -4,6 +4,9 @@ From an empty directory to a deck you can present, in five commands.
 
 ## Install
 
+You need Node.js 20.19 or newer. PDF export needs Node.js 22 or newer and
+Chrome or Chromium.
+
 ```bash
 npm init -y
 npm install @markup-carve/reveal-carve@^0.2 @markup-carve/carve@^0.2 reveal.js

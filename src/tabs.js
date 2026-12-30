@@ -34,6 +34,11 @@ export function tabsOf(group) {
     return [...group.querySelectorAll(':scope > [role="tab"]')];
 }
 
+/** The radios of a group itself, without those of a group in one of its panels. */
+export function radiosOf(group) {
+    return [...group.querySelectorAll(':scope > input[type="radio"]')];
+}
+
 export function select(group, index, { focus = true } = {}) {
     const tabs = tabsOf(group);
     const panels = panelsOf(group);
@@ -115,17 +120,19 @@ function asFragments(deck, group) {
     }
 
     const slide = group.closest('section');
+    const panels = panelsOf(group);
 
     tabs.slice(1).forEach((tab, offset) => {
         const marker = document.createElement('span');
         marker.className = 'fragment carve-tab-step';
         marker.dataset.tabIndex = String(offset + 1);
         marker.setAttribute('aria-hidden', 'true');
-        group.appendChild(marker);
+        // Reveal steps in document order: what a panel holds comes before the marker of the next one.
+        group.insertBefore(marker, panels[offset + 1] ?? null);
     });
 
     const sync = () => {
-        const shown = [...group.querySelectorAll('.carve-tab-step.visible')];
+        const shown = [...group.querySelectorAll(':scope > .carve-tab-step.visible')];
         const index = shown.length
             ? Number(shown[shown.length - 1].dataset.tabIndex)
             : 0;
@@ -166,7 +173,7 @@ export function setupRadioGroups(deck) {
     const groups = deck.getRevealElement().querySelectorAll('.tabs, .code-group');
 
     for (const group of groups) {
-        const radios = [...group.querySelectorAll('input[type="radio"]')];
+        const radios = radiosOf(group);
 
         if (radios.length < 2 || group.dataset.carveRadioKeys) {
             continue;

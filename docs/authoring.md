@@ -7,7 +7,7 @@ What a deck source can say, beyond the directives in the [reference](reference.m
 A fence's attribute line drives reveal's stepwise highlighting:
 
 ````
-{data-line-numbers="1\|2-3\|4"}
+{data-line-numbers="1|2-3|4"}
 ```php
 $query = $this->Orders->selectQuery();
 $query->contain(['Customers'])
@@ -24,7 +24,7 @@ down to `<code>`.
 
 ```
 {data-line-numbers}          numbers every line
-{data-line-numbers="2\|4-6"}    numbers them and steps through those lines
+{data-line-numbers="2|4-6"}  numbers them and steps through those lines
 {.diff}                      colours lines starting with + or -
 ```
 
@@ -111,6 +111,8 @@ On a slide carrying a tab group or a code group, the up and down keys step
 through its panels. Left and right stay with the deck, and once the group is at
 its last panel, down moves the deck on as usual - so a speaker with a clicker
 never has to reach for the mouse, and never gets stuck cycling one slide.
+
+Tabs, folded details and spoilers inside a panel open before the next panel shows.
 
 The theme shows the panels of the first 20 tabs in a group. Later tabs have no
 visible panel, so split a larger group.

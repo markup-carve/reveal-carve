@@ -5,7 +5,7 @@ Carve so you can pick the one that fits your deck, and it includes the cases
 where Markdown is the better choice.
 
 The behavior described here applies to reveal.js 6.0.2 and
-`@markup-carve/carve` 0.2.0.
+`@markup-carve/carve` 0.2.
 
 ## The short version
 
@@ -32,7 +32,7 @@ editing. In Carve the attribute sits on its own line above the fence, and the
 code stays code:
 
 ````
-{data-line-numbers="1\|2-3"}
+{data-line-numbers="1|2-3"}
 ```php
 $query = $this->Orders->selectQuery();
 $query->contain(['Customers'])
@@ -236,7 +236,7 @@ written back as `***` and `--`:
 |---|---|
 | `Note:` | `%% notes` |
 | `<!-- .slide: data-background="#123" -->` | `%% attr: data-background="#123"` |
-| fence info `js [1-3\|5]` | `{data-line-numbers="1-3\\|5"}` above the fence |
+| fence info `js [1-3\|5]` | `{data-line-numbers="1-3\|5"}` above the fence |
 | `***` inside a slide | `% in-slide-rule` above `***`, so the rule stays on that slide |
 | `<!-- .element: class="fragment" -->` | left as an HTML comment, and reported |
 

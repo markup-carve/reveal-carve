@@ -461,3 +461,32 @@ test('the deck is not moved twice by one key press', () => {
     assert.deepEqual(deck.moves, ['left']);
     assert.equal(event.cancelBubble === true || event.defaultPrevented, true);
 });
+
+test('the arrow keys on an outer tab leave the nested group alone', () => {
+    const radio = (name, at) => `<input type="radio" name="${name}" id="${name}-${at}"${at ? '' : ' checked'}>`;
+    const { document } = setupDom(`<section><div class="tabs">${radio('out', 0)}${radio('out', 1)}
+<div class="tabs-panel"><div class="tabs">${radio('in', 0)}${radio('in', 1)}</div></div><div class="tabs-panel">b</div>
+</div></section>`);
+
+    for (const input of document.querySelectorAll('input')) {
+        input.checked = input.hasAttribute('checked');
+        input.focus = () => {};
+    }
+    setupTabs(fakeDeck(document), {});
+    press(document.querySelector('#out-0'), 'ArrowDown');
+
+    assert.deepEqual([...document.querySelectorAll('input')].filter((input) => input.checked).map(({ id }) => id),
+        ['out-1', 'in-0']);
+});
+
+test('fragment markers of nested groups follow the panels', () => {
+    const aria = (id, ...panels) => `<div class="tabs" role="tablist" id="${id}">${panels.map((_, at) => (
+        `<button role="tab" aria-selected="${!at}"></button>`)).join('')}${
+        panels.map((panel) => `<div role="tabpanel" class="tabs-panel">${panel}</div>`).join('')}</div>`;
+    const { document } = setupDom(`<section>${aria('out', aria('a', 'a1', 'a2'), aria('b', 'b1', 'b2'))}</section>`);
+
+    setupTabs(fakeDeck(document), { tabs: 'fragments' });
+
+    assert.deepEqual([...document.querySelectorAll('.carve-tab-step')].map((marker) => marker.parentElement.id),
+        ['a', 'out', 'b']);
+});

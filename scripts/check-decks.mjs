@@ -206,6 +206,29 @@ class Devtools {
     }
 }
 
+// Mermaid, KaTeX and Chart.js come from a CDN, so how long a deck takes to draw
+// is up to the network. A renderer that never draws runs into the deadline and
+// is reported by the check.
+const RENDERED = `(async () => {
+    const holders = [...document.querySelectorAll('.slides :is(.mermaid, .chart, .math)')];
+    const ready = document.readyState === 'complete' && window.Reveal?.isReady?.()
+        && (!location.search.includes('print-pdf') || document.querySelector('.pdf-page'))
+        && holders.every((holder) => holder.querySelector('svg, canvas, .katex'));
+
+    return Boolean(ready && await document.fonts.ready);
+})()`;
+
+async function rendered(devtools) {
+    const deadline = Date.now() + 20_000;
+
+    while (Date.now() < deadline && !(await devtools.evaluate(RENDERED))) {
+        await new Promise((done) => setTimeout(done, 100));
+    }
+
+    // Layout settles after the last renderer has drawn.
+    await new Promise((done) => setTimeout(done, 500));
+}
+
 async function endpoint(debugPort, detail = () => '') {
     for (let attempt = 0; attempt < 60; attempt += 1) {
         try {
@@ -313,7 +336,7 @@ try {
                 `localStorage.setItem('reveal-carve-theme', ${JSON.stringify(pass.theme || 'light')})`,
             );
             await devtools.send('Page.navigate', { url: `${url}${pass.query ? '&' : '?'}pass=${pass.mode}` });
-            await new Promise((done) => setTimeout(done, 2500));
+            await rendered(devtools);
 
             const result = await devtools.evaluate(CHECKS(pass.mode));
             const findings = result?.findings || [];

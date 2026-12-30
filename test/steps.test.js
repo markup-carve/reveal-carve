@@ -224,3 +224,62 @@ test('the step model and the control agree on the state', () => {
     assert.equal(spoiler.classList.contains('revealed'), true);
     assert.equal(spoiler.getAttribute('aria-expanded'), 'true');
 });
+
+const group = (name, ...panels) => `<div class="tabs">${panels.map((_, at) => (
+    `<input type="radio" class="tabs-radio" name="${name}" id="${name}-${at}"${at ? '' : ' checked'}>`)).join('')}${
+    panels.map((panel) => `<div class="tab-panel tabs-panel" role="group">${panel}</div>`).join('')}</div>`;
+
+/** The ids of the checked radios, with the open details and spoilers. */
+const state = (document) => [
+    ...[...document.querySelectorAll('input')].filter((radio) => radio.checked ?? radio.hasAttribute('checked')).map(({ id }) => id),
+    ...[...document.querySelectorAll('details[open]')].map(() => 'details'),
+    ...[...document.querySelectorAll('.revealed')].map(() => 'spoiler'),
+].join(' ');
+
+/** Take every step of the slide, then undo them all, and list the states on the way. */
+function walk(document) {
+    const slide = document.querySelector('section');
+    const down = [state(document)];
+    const up = [];
+
+    for (let step; (step = stepsOn(slide).find(({ done }) => !done)) && down.length < 20;) {
+        step.take();
+        down.push(state(document));
+    }
+    for (let step; (step = stepsOn(slide).reverse().find(({ done }) => done)) && up.length < 20;) {
+        up.push(state(document));
+        step.undo();
+    }
+
+    return { down, up: [...up, state(document)].reverse() };
+}
+
+test('nested tab groups show every panel once, down and up', () => {
+    const inner = group('in', 'in1', 'in2');
+    const { document } = setupDom(`<section>${group('out', inner, 'bee', group('last', 'l1', 'l2'))}</section>`);
+    const { down, up } = walk(document);
+
+    assert.deepEqual(down, [
+        'out-0 in-0 last-0', 'out-0 in-1 last-0', 'out-1 in-1 last-0', 'out-2 in-1 last-0', 'out-2 in-1 last-1',
+    ]);
+    assert.deepEqual(up, down);
+});
+
+test('a panel opens its details and spoilers before the next panel', () => {
+    const { document } = setupDom(`<section>${group('g',
+        '<details><summary>M</summary><span class="spoiler">42</span></details>', 'two')}</section>`);
+    const { down, up } = walk(document);
+
+    assert.deepEqual(down, ['g-0', 'g-0 details', 'g-0 details spoiler', 'g-1 details spoiler']);
+    assert.deepEqual(up, down);
+});
+
+test('a slide or a page element that looks like a group itself keeps the steps', () => {
+    for (const [before, after] of [['<section class="tabs">', '</section>'],
+        ['<details open><section>', '</section></details>']]) {
+        const { document } = setupDom(`${before}${group('g', 'one', 'two')}${after}`);
+
+        assert.equal(stepsOn(document.querySelector('section')).length, 1, before);
+        teardownDom();
+    }
+});

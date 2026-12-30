@@ -8,7 +8,7 @@
  * again. Left and right are never touched - those are how a talk moves.
  */
 
-import { currentIndex, isChecked, select, tabsOf, VERTICAL } from './tabs.js';
+import { currentIndex, isChecked, radiosOf, select, tabsOf, VERTICAL } from './tabs.js';
 
 const INTERACTIVE = '[role="tablist"], .tabs, .code-group, details, .spoiler';
 
@@ -16,7 +16,7 @@ function groupSteps(group) {
     // In fragments mode reveal's own fragment markers drive the group, and the
     // runtime selects a panel from them. Stepping it here as well would fight
     // that: the first marker would jump the group back to an earlier panel.
-    if (group.querySelector('.carve-tab-step')) {
+    if (group.querySelector(':scope > .carve-tab-step')) {
         return [];
     }
 
@@ -32,7 +32,7 @@ function groupSteps(group) {
         }));
     }
 
-    const radios = [...group.querySelectorAll('input[type="radio"]')];
+    const radios = radiosOf(group);
 
     if (radios.length < 2) {
         return [];
@@ -54,9 +54,6 @@ function groupSteps(group) {
 }
 
 /**
- * Every step on a slide, in the order they appear in it.
- */
-/**
  * Whether a node sits in a panel that is not the one on show. A step nobody can
  * see is not a step: pressing the key would open something off screen.
  */
@@ -76,7 +73,7 @@ function inHiddenPanel(node) {
 
         const group = el.parentElement;
         const panels = [...group.children].filter((child) => child.matches('.tabs-panel, .code-group-panel'));
-        const radios = [...group.querySelectorAll('input[type="radio"]')];
+        const radios = radiosOf(group);
 
         // css mode: panel three belongs to radio three, the same way the
         // stylesheet pairs them.
@@ -88,38 +85,62 @@ function inHiddenPanel(node) {
     return false;
 }
 
+/**
+ * Every step on a slide, in the order they appear in it.
+ */
 export function stepsOn(slide) {
-    if (!slide) {
-        return [];
+    return slide ? stepsIn(slide) : [];
+}
+
+/** The steps below `root`, which may itself match, as may an element around the deck. */
+function stepsIn(root) {
+    const nested = (node) => {
+        const around = node.parentElement.closest(INTERACTIVE);
+
+        return around && around !== root && root.contains(around);
+    };
+
+    return [...root.querySelectorAll(INTERACTIVE)]
+        .filter((node) => !nested(node) && !inHiddenPanel(node))
+        .flatMap((node) => {
+            const own = ownSteps(node);
+            const inner = stepsIn(node);
+
+            if (node.matches('details, .spoiler')) {
+                return [...own, ...inner];
+            }
+
+            // The panel on show opens everything in it before the next one replaces it.
+            return [...own.filter(({ done }) => done), ...inner, ...own.filter(({ done }) => !done)];
+        });
+}
+
+function ownSteps(node) {
+    if (node.matches('details')) {
+        // The property and the attribute are set together: a browser keeps
+        // them in step, and a DOM used for testing may reflect only one.
+        return [{
+            done: node.open === undefined ? node.hasAttribute('open') : node.open,
+            take: () => {
+                node.open = true;
+                node.setAttribute('open', '');
+            },
+            undo: () => {
+                node.open = false;
+                node.removeAttribute('open');
+            },
+        }];
     }
 
-    return [...slide.querySelectorAll(INTERACTIVE)].filter((node) => !inHiddenPanel(node)).flatMap((node) => {
-        if (node.matches('details')) {
-            // The property and the attribute are set together: a browser keeps
-            // them in step, and a DOM used for testing may reflect only one.
-            return [{
-                done: node.open === undefined ? node.hasAttribute('open') : node.open,
-                take: () => {
-                    node.open = true;
-                    node.setAttribute('open', '');
-                },
-                undo: () => {
-                    node.open = false;
-                    node.removeAttribute('open');
-                },
-            }];
-        }
+    if (node.matches('.spoiler')) {
+        return [{
+            done: node.classList.contains('revealed'),
+            take: () => setSpoilerState(node, true),
+            undo: () => setSpoilerState(node, false),
+        }];
+    }
 
-        if (node.matches('.spoiler')) {
-            return [{
-                done: node.classList.contains('revealed'),
-                take: () => setSpoilerState(node, true),
-                undo: () => setSpoilerState(node, false),
-            }];
-        }
-
-        return groupSteps(node);
-    });
+    return groupSteps(node);
 }
 
 /**

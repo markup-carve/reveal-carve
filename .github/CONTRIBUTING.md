@@ -29,8 +29,8 @@ The split exists so the browser and the build step never drift: both call `rende
 ## Pull requests
 
 - One topic per pull request.
-- Label it with a kind (`bug`, `enhancement`, `chore`, `documentation`) and an area (`area:plugin`, `area:build`, `area:cli`, `area:docs`, `area:tooling`).
-- CI runs the suite on Node 20, 22 and 24. Green before review.
+- Label it with a kind (`bug`, `enhancement`, `chore`, `documentation`) and an area (such as `area:renderer`, `area:cli`, `area:importer`, `area:docs` or `area:tooling`).
+- CI runs the suite on Node 20.19, 22 and 24. Green before review.
 - Add a CHANGELOG entry only for user-visible changes. Test and tooling work goes in the commit message instead.
 
 ## Reporting a rendering difference
