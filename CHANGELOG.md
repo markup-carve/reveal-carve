@@ -5,6 +5,44 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-31
+
+This patch fixes handouts, footnotes, includes and tabs in decks, and needs Node.js 20.19.
+
+### Breaking
+
+- The package requires Node.js 20.19 or later, as Carve 0.2.4 does. Update Node.js before you update the package; with `engine-strict`, installing on Node.js 20.0 to 20.18 fails (#110).
+
+### Fixes
+
+- A separator, directive, heading or footnote definition inside a code fence or a `%%%` comment is content and no longer starts a slide or changes one (#102).
+- Footnotes keep their continuation lines and reach slides with speaker notes and vertical slides. The first definition of a name counts (#102).
+- A handout resolves footnotes across all slides and numbers inline footnotes through the deck. With `--no-notes` it leaves out definitions that only the notes use, and it lists vertical slides one by one (#102, #104, #108).
+- With a notes directive of your own, a footnote directly above that line no longer moves the speaker notes onto the slide (#104).
+- The agenda lists vertical slides with their minutes, and stands on the slide instead of in its speaker notes (#102, #108).
+- Splitting at headings keeps an attribute line with its heading (#102).
+- Ids of footnotes, tab groups, headings and repeated spoiler slides are unique on the page. From the second slide on, generated ids can have a prefix such as `s2-fn1`; ids you write stay (#103, #108).
+- Stepping through nested tabs shows every panel instead of an empty slide. A panel opens its own details and spoilers before the next panel shows (#110).
+- Tab groups show the right panel for up to 20 tabs, also with a class on the group or an id, class or language on a tab (#103, #110).
+- List steps leave the data of charts and other scripts alone (#103).
+- A section include (`{{ file.crv #Section }}`) brings in only that section, with the definitions it uses (#100).
+- `reveal-carve upgrade` leaves files that a deck includes as code, and the content of tilde fences, alone (#100, #102).
+- `reveal-carve import` keeps a fenced code block that contains `---` or `--` in one piece (#100).
+- `agenda --budget 0` is enforced, and a budget that is not a number is an error (#100).
+- The browser plugin honors `carve: { engine }` and `carve: { footnotes: false }`, and reads frontmatter with Windows line ends, comments and inline `reveal` settings (#101, #108).
+- Callout badges return to the end of their line after highlighting, also in blocks with line steps (#101).
+- The speaker timer counts vertical slides, shows on the current slide of the speaker view, runs once per deck and stops with it (#101, #108).
+- Static decks and PDFs draw block math with KaTeX instead of printing its source (#101).
+- `reveal-carve vendor` copies the engine bundle with the standard extensions (#101).
+
+### Improvements
+
+- `carve` code blocks color attribute blocks, extensions, description markers and table markers, also in decks without the theme. A highlight theme that styles these scopes still wins (#109).
+- `reveal-carve watch` says that a server is running at the address it prints (#108).
+- The docs write line steps as `"1|2-3"`, explain headings in speaker notes and name the 20-tab limit of the theme (#108, #110).
+
+**Full Changelog**: https://github.com/markup-carve/reveal-carve/compare/0.2.3...0.2.4
+
 ## [0.2.3] - 2026-12-19
 
 This patch moves decks to Carve 0.2.3 and lets `check` turn Carve lint rules on or off.
