@@ -163,9 +163,8 @@ The rest are off until a deck asks for them with `--extension NAME` or
 | `mathBlock` | display math | no | KaTeX or MathJax |
 | `vegaLite`, `d2`, `graphviz`, `plantuml`, `wavedrom`, `abc` | that project's diagram fence | no | that project's script |
 
-The demo site runs mermaid, chart, mathBlock, tabs, codeCallouts and codeGroup;
-the rest wait for their Carve 0.2 ports - `scripts/build-site.mjs` has the list
-in one place.
+The demo site runs the eight defaults plus `mermaid`, `chart`, `mathBlock`,
+`imgFence` and `smartQuotes`; `scripts/build-site.mjs` has the list in one place.
 
 Moving every heading down a level is not an extension in Carve 0.2: the
 render option `headingShift` (0 to 5, default 0) replaces the 0.1

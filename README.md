@@ -12,7 +12,7 @@ reveal-carve lets presenters write reveal.js slide decks in Carve. It provides a
 npm install @markup-carve/reveal-carve@^0.2 @markup-carve/carve@^0.2 reveal.js
 ```
 
-Requires Node.js 20 or newer, `@markup-carve/carve` 0.2, and reveal.js 4 or newer. PDF export requires Node.js 22 or newer and Chrome or Chromium.
+Requires Node.js 20.19 or newer, `@markup-carve/carve` 0.2, and reveal.js 4 or newer. PDF export requires Node.js 22 or newer and Chrome or Chromium.
 
 ## Usage
 

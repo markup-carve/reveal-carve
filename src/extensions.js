@@ -275,7 +275,8 @@ export function carveRenderer(engine, bundles, options = {}) {
 
 /**
  * The 0.2 tabs are radio groups without classes; the theme styles radio tabs by
- * `tabs-radio`, `tabs-label` and `tabs-panel`, so those are added.
+ * `tabs-radio`, `tabs-label` and `tabs-panel`, so those are added. From Carve
+ * 0.2.4 on, a panel carries the id, classes and language of its tab.
  */
 export function themeTabs(html) {
     if (!/class="(?:[^"]*\s)?tabs[\s"]/.test(html)) {
@@ -284,8 +285,8 @@ export function themeTabs(html) {
 
     return html
         .replace(/<input type="radio" name="(tabs-\d+)"/g, '<input type="radio" class="tabs-radio" name="$1"')
-        .replace(/<label for="(tabs-\d+-\d+)">/g, '<label class="tabs-label" for="$1">')
-        .replace(/<div class="tab-panel"/g, '<div class="tab-panel tabs-panel"');
+        .replace(/<label for="(tabs-\d+-\d+)"/g, '<label class="tabs-label" for="$1"')
+        .replace(/<div(?: [^\s=">]+(?:="[^"]*")?)*? class="tab-panel(?=[\s"])/g, '$& tabs-panel');
 }
 
 /**
