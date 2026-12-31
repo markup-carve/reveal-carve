@@ -181,6 +181,11 @@ export function mapElements(html, map) {
         let match;
 
         while ((match = opening.exec(result)) !== null) {
+            // The theme counts the panels of a group by their tag.
+            if (/\sclass="(?:[^"]*\s)?(?:tab|code-group)-panel[\s"]/.test(match[0])) {
+                continue;
+            }
+
             positions.push({ start: match.index, length: match[0].length, attrs: match[1] });
         }
 
@@ -418,11 +423,10 @@ export function uniqueIds(html, ids) {
         return html;
     }
 
-    // The radios of a group share its name, which is the start of their ids.
-    const renamed = new Set([...own, ...Array.from(own, (id) => id.replace(/^(tabs-\d+|codegroup-\d+).*/, '$1'))]);
-
+    // The name that the radios of a group share is no id: an author can write the same one as an id.
     return html.replace(NUMBERED_TAG, (tag, name, offset) => (generated(tag, name, offset)
-        ? tag.replace(NUMBERED_USE, (use, attribute, id) => (renamed.has(id) ? `${attribute}${prefix}${id}"` : use))
+        ? tag.replace(NUMBERED_USE, (use, attribute, id) => (
+            own.has(id) || (name === 'input' && attribute.endsWith('name="')) ? `${attribute}${prefix}${id}"` : use))
         : tag));
 }
 

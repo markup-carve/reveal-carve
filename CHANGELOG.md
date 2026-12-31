@@ -21,7 +21,7 @@ This patch fixes handouts, footnotes, includes and tabs in decks, and needs Node
 - With a notes directive of your own, a footnote directly above that line no longer moves the speaker notes onto the slide (#104).
 - The agenda lists vertical slides with their minutes, and stands on the slide instead of in its speaker notes (#102, #108).
 - Splitting at headings keeps an attribute line with its heading (#102).
-- Ids of footnotes, tab groups (also in `aria` mode), headings and repeated spoiler slides are unique on the page. From the second slide on, generated ids can have a prefix such as `s2-fn1`; ids you write stay (#103, #108, #111).
+- Ids of footnotes, tab groups (also in `aria` mode) and repeated spoiler slides are unique on the page, also next to a heading or an id of yours that reads like one. From the second slide on, generated ids can have a prefix such as `s2-fn1`; ids you write stay (#103, #108, #111).
 - Stepping through nested tabs shows every panel instead of an empty slide. A panel opens its own details and spoilers before the next panel shows (#110).
 - Tab groups show the right panel for up to 20 tabs, also with a class on the group or an id, class or language on a tab (#103, #110).
 - In `aria` mode, the theme styles the tab buttons and marks the selected one (#113).

@@ -405,11 +405,12 @@ export function renderSlide(source, render, options = {}) {
 
         html = animateListItems(html, { all: config.animateLists || slide.animateLists });
 
-        if (config.elements) {
-            html = mapElements(html, config.elements);
+        // Before the elements change: a panel is found by the tag the engine wrote.
+        if (config.ids) {
+            html = uniqueIds(html, config.ids);
         }
 
-        return config.ids ? uniqueIds(html, config.ids) : html;
+        return config.elements ? mapElements(html, config.elements) : html;
     };
 
     try {

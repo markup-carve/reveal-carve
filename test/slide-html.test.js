@@ -274,6 +274,136 @@ test('aria groups on two slides have ids of their own, and the ids an author wro
     }
 });
 
+const bothModes = ['css', 'aria'].map((mode) => [mode, carveRenderer(carve, resolveExtensions(
+    [{ name: 'tabs', options: { mode } }, { name: 'codeGroup', options: { mode } }, 'spoiler'], carve), { sections: false })]);
+
+test('a written id that reads like the name of a tab group stays, and so does its link', () => {
+    for (const [mode, engine] of bothModes) {
+        const second = `${TABS.replace('::: tab "Two"', '{#tabs-1}\n::: tab "Two"')}\n\n[link](#tabs-1)`;
+        const page = dom(renderDeck(`${TABS}\n\n***\n\n${second}`, engine).join('\n'));
+
+        assert.ok(page.querySelector('section + section .tabs-panel#tabs-1'), mode);
+    }
+});
+
+test('a tab whose class maps to an element keeps its panel', () => {
+    const card = TABS.replace('::: tab "Two"', '{.card role=region}\n::: tab "Two"');
+
+    for (const [mode, engine] of bothModes) {
+        const html = renderDeck(`${TABS}\n\n***\n\n${card}`, engine, { elements: { card: 'figure' } }).join('\n');
+        const page = dom(`<div class="reveal">${html}</div>`);
+        const ids = [...page.querySelectorAll('[id]')].map(({ id }) => id);
+
+        assert.equal(new Set(ids).size, ids.length, mode);
+        assert.ok([...page.querySelectorAll('button')].every((tab) => (
+            page.getElementById(tab.getAttribute('aria-controls')).parentElement === tab.parentElement)), mode);
+        assert.deepEqual(shownPanels(page), ['block', 'none', 'block', 'none'], mode);
+    }
+});
+
+test('in generated decks every id is unique and every reference finds its element', () => {
+    const written = [
+        'tabs-1', 'tabs-1-0', 'tabs-1-1', 'tabs-1-0-panel', 'tabs-1-1-panel', 'tabs-2', 'tabs-2-0', 'codegroup-1',
+        'codegroup-1-tab-1', 'codegroup-1-panel-1', 'codegroup-1-panel-2', 's2-tabs-1', 's2-tabs-1-0', 's2-tabs-1-1-panel',
+        's3-tabs-1-0', 's2-codegroup-1-tab-1', 's3-codegroup-1-panel-1', 'fn1', 'fnref1', 's2-fn1', 'mine',
+    ];
+    const optionSets = [
+        {}, { elements: { card: 'figure', wide: 'section' } }, { animateLists: true }, { revealSpoilers: true },
+        { elements: { tabs: 'section', card: 'article' }, revealSpoilers: true, animateLists: true },
+    ];
+    let seed = 7;
+    const random = (below) => {
+        seed = (seed * 48271) % 2147483647;
+
+        return seed % below;
+    };
+
+    for (let run = 0; run < 400; run += 1) {
+        const [mode, engine] = bothModes[run % 2];
+        const options = optionSets[random(optionSets.length)];
+        const free = [...written];
+        const links = [];
+        const take = () => free.splice(random(free.length), 1)[0];
+        const attributes = () => {
+            const parts = [random(4) ? '' : '.card', random(4) ? '' : 'role=region', random(5) ? '' : '.wide'].filter(Boolean);
+
+            if (!random(3) && free.length) {
+                const id = take();
+                links.push(id);
+                parts.push(random(2) ? `#${id}` : `id=${id}`, `data-w=${id}`);
+            }
+
+            return parts.length ? `{${parts.join(' ')}}\n` : '';
+        };
+        const blocks = [
+            () => `${attributes()}Text[^n]`,
+            () => `${attributes()}- item\n- item`,
+            () => `${attributes()}::: box\nBox\n:::`,
+            () => `${attributes()}= Heading ${seed}`,
+            () => `${attributes()}:::: code-group\n\`\`\`js [a]\nx\n\`\`\`\n\`\`\`js [b]\ny\n\`\`\`\n::::`,
+            () => '[secret]{.spoiler}',
+            () => (free.length ? `= ${take()}` : 'Text'),
+            () => tabs(1),
+            () => tabs(0),
+        ];
+        const tabs = (depth) => {
+            const fence = ':'.repeat(5 + 2 * depth);
+            const body = () => (depth && random(2) ? tabs(depth - 1) : blocks[random(3)]());
+
+            return `${attributes()}${fence}: tabs\n${attributes()}${fence} tab "A"\n${body()}\n${fence}\n`
+                + `${attributes()}${fence} tab "B"\n${body()}\n${fence}\n${fence}:`;
+        };
+        const slides = Array.from({ length: 2 + random(3) }, () => (
+            Array.from({ length: 1 + random(4) }, () => blocks[random(blocks.length)]()).join(random(6) ? '\n\n' : '\n\n%% notes\n\n')));
+        const body = slides.reduce((all, slide) => `${all}\n\n${random(4) ? '***' : '--'}\n\n${slide}`);
+        const source = `${body}\n\n***\n\n${links.map((id) => `[to](#${id})`).join('\n')}\n\n[^n]: Note`;
+        const page = dom(renderDeck(source, engine, options).join('\n'));
+        const message = `run ${run} ${mode} ${JSON.stringify(options)}\n${source}`;
+        const ids = [...page.querySelectorAll('[id]')].map(({ id }) => id);
+        const find = (id) => page.querySelector(`[id="${id}"]`);
+        const slideOf = (node) => {
+            let slide = node;
+
+            while (slide && slide.parentElement?.tagName !== 'BODY') {
+                slide = slide.parentElement;
+            }
+
+            return slide;
+        };
+
+        assert.deepEqual(ids.filter((id, at) => ids.indexOf(id) !== at), [], message);
+
+        for (const id of links) {
+            assert.equal(find(id)?.getAttribute('data-w'), id, `${id} in ${message}`);
+            assert.ok(page.querySelector(`a[href="#${id}"]`), `link to ${id} in ${message}`);
+        }
+
+        for (const tab of page.querySelectorAll('button[role="tab"]')) {
+            const panel = find(tab.getAttribute('aria-controls'));
+
+            assert.equal(panel?.parentElement, tab.parentElement, message);
+            assert.equal(panel.getAttribute('aria-labelledby'), tab.id, message);
+        }
+
+        for (const label of page.querySelectorAll('label[for]')) {
+            assert.equal(find(label.getAttribute('for'))?.parentElement, label.parentElement, message);
+        }
+
+        for (const radio of page.querySelectorAll('input[type="radio"]')) {
+            const group = page.querySelectorAll(`input[name="${radio.getAttribute('name')}"]`);
+
+            assert.ok([...group].every((other) => other.parentElement === radio.parentElement), message);
+        }
+
+        for (const note of page.querySelectorAll('a[role="doc-noteref"], a[role="doc-backlink"]')) {
+            const target = find(note.getAttribute('href').slice(1));
+
+            assert.ok(target, message);
+            assert.equal(slideOf(target), slideOf(note), message);
+        }
+    }
+});
+
 test('the theme pairs up to twenty tabs with their panels', () => {
     const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
 
