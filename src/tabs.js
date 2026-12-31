@@ -38,7 +38,7 @@ export function panelsOf(group) {
 
 /** The tabs of a group, without a panel whose author wrote `role=tab` on it. */
 export function tabsOf(group) {
-    return [...group.querySelectorAll(':scope > [role="tab"]:not(.tab-panel)')];
+    return [...group.querySelectorAll(':scope > [role="tab"]:not(.tab-panel):not(.tabs-panel)')];
 }
 
 /** The radios of a group itself, without those of a group in one of its panels. */
@@ -80,7 +80,10 @@ function wire(group) {
     }
 
     group.dataset.carveTabs = 'ready';
-    group.setAttribute('aria-orientation', 'vertical');
+
+    if (group.getAttribute('role') === 'tablist') {
+        group.setAttribute('aria-orientation', 'vertical');
+    }
 
     tabs.forEach((tab, index) => {
         tab.addEventListener('click', () => select(group, index, { focus: false }));
@@ -243,7 +246,8 @@ export function setupTabs(deck, config = {}) {
         return;
     }
 
-    const groups = deck.getRevealElement().querySelectorAll('[role="tablist"]');
+    // By class too: an author can write another role on the group.
+    const groups = deck.getRevealElement().querySelectorAll('[role="tablist"], .tabs, .code-group');
 
     for (const group of groups) {
         wire(group);

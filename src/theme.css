@@ -517,15 +517,16 @@
 
 /* aria mode has no radios either: the runtime marks the panels it hides with
    `hidden`, so whatever is left is the one on show. Without this the rule above
-   hides every panel and the group is a strip of labels over nothing. */
-.reveal .tabs[role="tablist"] > .tabs-panel:not([hidden]),
-.reveal .code-group[role="tablist"] > .code-group-panel:not([hidden]) {
+   hides every panel and the group is a strip of labels over nothing. The mode
+   shows in the controls: an author can write any role on the group. */
+.reveal .tabs:has(> [role="tab"]:not(.tabs-panel)) > .tabs-panel:not([hidden]),
+.reveal .code-group:has(> [role="tab"]:not(.code-group-panel)) > .code-group-panel:not([hidden]) {
     display: block;
 }
 
-/* Static mode has no radios at all: every panel is shown. */
-.reveal .tabs:not(:has(.tabs-radio)):not([role="tablist"]) .tabs-panel,
-.reveal .code-group:not(:has(.code-group-radio)):not([role="tablist"]) .code-group-panel {
+/* Static mode has no controls at all: every panel is shown. */
+.reveal .tabs:not(:has(> .tabs-radio)):not(:has(> [role="tab"]:not(.tabs-panel))) > .tabs-panel,
+.reveal .code-group:not(:has(> .code-group-radio)):not(:has(> [role="tab"]:not(.code-group-panel))) > .code-group-panel {
     display: block;
 }
 

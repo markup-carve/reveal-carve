@@ -545,3 +545,18 @@ test('groups with the same ids on two slides switch on their own', () => {
 
     assert.deepEqual([...document.querySelectorAll('.tab-panel')].map((panel) => panel.hidden), [false, true, true, false]);
 });
+
+test('a role written on the group leaves its tabs working', () => {
+    const source = `{role=group}\n${group(':::', ['', 'One', 'a'], ['', 'Two', 'b'])}`;
+
+    for (const tabs of [true, 'fragments']) {
+        const { document } = setupDom(`<section>${aria(source)}</section>`);
+
+        setupTabs(fakeDeck(document), { tabs });
+        click(document, 'tabs-1-1');
+
+        assert.deepEqual(shownPanels(document), ['tabs-1-1-panel']);
+        assert.equal(document.querySelectorAll('.carve-tab-step').length, tabs === true ? 0 : 1);
+        assert.equal(document.querySelector('.tabs').getAttribute('aria-orientation'), null);
+    }
+});

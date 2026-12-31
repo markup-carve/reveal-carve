@@ -195,15 +195,49 @@ test('the tab buttons of aria mode get the class the theme styles', () => {
     );
 });
 
-test('the theme shows a panel by its class and group, whatever role the author wrote', () => {
-    const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
+// The display each panel gets from the theme: of the rules that match, the most specific and then the last wins.
+const DISPLAY_RULES = Array.from(
+    readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+        .matchAll(/([^{}]+)\{([^{}]*)\}/g),
+    ([, selectors, body]) => [selectors, /(?:^|[\s;])display:\s*([\w-]+)/.exec(body)?.[1]],
+).filter(([selectors, display]) => display && /-panel/.test(selectors))
+    .flatMap(([selectors, display]) => selectors.split(',').map((selector) => (
+        [selector.trim(), display, selector.match(/\.[\w-]+|\[|:(?!has|not)[\w-]+/g).length])));
 
-    assert.doesNotMatch(css, /role="tabpanel"/);
+function shownPanels(root) {
+    return [...root.querySelectorAll('.tabs-panel, .code-group-panel')].map((panel) => {
+        const rules = DISPLAY_RULES.filter(([selector]) => panel.matches(selector));
 
-    for (const group of ['tabs', 'code-group']) {
-        assert.ok(css.includes(`.reveal .${group}[role="tablist"] > .${group}-panel:not([hidden])`), group);
-        assert.ok(css.includes(`.reveal .${group}:not(:has(.${group}-radio)):not([role="tablist"]) .${group}-panel`), group);
-    }
+        return rules.reduce((best, rule) => (rule[2] >= best[2] ? rule : best))[1];
+    });
+}
+
+for (const mode of ['css', 'aria']) {
+    test(`the theme shows one panel in ${mode} mode, whatever role the author wrote on the tabs or the group`, () => {
+        const engine = carveRenderer(carve, resolveExtensions(
+            [{ name: 'tabs', options: { mode } }, { name: 'codeGroup', options: { mode } }], carve), { sections: false });
+        const roles = ['', '{role=tablist}\n', '{role=group}\n', '{role=region}\n'];
+
+        for (const role of roles) {
+            const code = `${role}:::: code-group\n\`\`\`js [a]\nx\n\`\`\`\n\`\`\`php [b]\ny\n\`\`\`\n::::`;
+            const page = dom(`<div class="reveal">${engine(`${role}${TABS}\n\n${code}`)}</div>`);
+
+            assert.deepEqual(shownPanels(page), ['block', 'none', 'block', 'none'], `group ${role}`);
+
+            for (const tab of ['{role=tabpanel}\n', '{role=region}\n', '{role=tab}\n']) {
+                const tabs = `${role}${TABS.replace(/^::: tab/gm, `${tab}::: tab`)}`;
+
+                assert.deepEqual(shownPanels(dom(`<div class="reveal">${engine(tabs)}</div>`)), ['block', 'none'], role + tab);
+            }
+        }
+    });
+}
+
+test('the theme shows every panel in static mode', () => {
+    const page = dom(`<div class="reveal">${carveRenderer(carve, resolveExtensions(extensionSpec(), carve), { mode: 'static' })(
+        `{role=tablist}\n${TABS.replace(/^::: tab/gm, '{role=tab}\n::: tab')}`)}</div>`);
+
+    assert.deepEqual(shownPanels(page), ['block', 'block']);
 });
 
 test('the theme pairs up to twenty tabs with their panels', () => {
