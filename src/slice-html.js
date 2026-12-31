@@ -336,11 +336,11 @@ export function keepInlineCodeMarkup(html) {
 }
 
 // The ids the engine numbers from one in every render: footnotes, tab groups and code groups.
-const NUMBERED = '(?:fn|fnref)\\d+(?:-\\d+)?|tabs-\\d+(?:-\\d+)?|codegroup-\\d+(?:-tab-\\d+)?';
+const NUMBERED = '(?:fn|fnref)\\d+(?:-\\d+)?|tabs-\\d+(?:-\\d+(?:-panel)?)?|codegroup-\\d+(?:-(?:tab|panel)-\\d+)?';
 // The elements that carry or point at one, and the attributes that do.
-const NUMBERED_TAG = new RegExp(`<(a|li|input|label)\\b[^>]*?"#?(?:${NUMBERED})"[^>]*>`, 'g');
+const NUMBERED_TAG = new RegExp(`<(a|li|input|label|button|div)\\b[^>]*?"#?(?:${NUMBERED})"[^>]*>`, 'g');
 const HEADING_ID = new RegExp(`<h[1-6]\\b[^>]*\\sid="((?:s\\d+-)?(?:${NUMBERED}))"`, 'g');
-const NUMBERED_USE = new RegExp(`(\\s(?:(?:id|name|for)="|href="#))(${NUMBERED})"`, 'g');
+const NUMBERED_USE = new RegExp(`(\\s(?:(?:id|name|for|aria-controls|aria-labelledby)="|href="#))(${NUMBERED})"`, 'g');
 // The same ids and every prefixed one, as an author may write them: `{#fn1}` or `id="fn1"`.
 const AUTHORED_ID = new RegExp(`(?:\\{[^{}\\n]*?#|\\bid=["']?)(s\\d+-[^\\s"'{}<>]+|(?:${NUMBERED})(?![\\w-]))`, 'g');
 
@@ -361,6 +361,9 @@ export function hasNumberedHeading(source) {
 export function pageIds(source, used = []) {
     return { used: new Set([...used, ...Array.from(source.matchAll(AUTHORED_ID), (match) => match[1])]), next: 2 };
 }
+
+/** The id the engine gives the panel of a tab button. */
+const panelId = (id) => (id.startsWith('tabs-') ? `${id}-panel` : id.replace('-tab-', '-panel-'));
 
 /** Take `own` ids on a page; returns the prefix that keeps them unique, empty if all of them are free. */
 function reserveIds(own, ids) {
@@ -393,12 +396,19 @@ export function uniqueIds(html, ids) {
         switch (name) {
             case 'a': return /\srole="doc-(?:noteref|backlink)"/.test(tag);
             case 'li': return notes !== -1 && offset > notes && referred.has(/\sid="([^"]+)"/.exec(tag)?.[1]);
+            case 'div': return /\sclass="(?:[^"]*\s)?(?:tab|code-group)-panel[\s"]/.test(tag);
+            case 'button': return /\srole="tab"/.test(tag) && /\sid="(?:tabs|codegroup)-/.test(tag);
             default: return /\s(?:id|for)="(?:tabs|codegroup)-/.test(tag) && (name === 'label' || /\stype="radio"/.test(tag));
         }
     };
     const own = new Set(tags
-        .filter(({ 0: tag, 1: name, index }) => generated(tag, name, index))
-        .flatMap(([tag]) => /\sid="([^"]+)"/.exec(tag)?.[1] ?? []));
+        // The id of a panel may be the author's, so its button tells which one the engine wrote.
+        .filter(({ 0: tag, 1: name, index }) => name !== 'div' && generated(tag, name, index))
+        .flatMap(([tag, name]) => {
+            const id = /\sid="([^"]+)"/.exec(tag)?.[1] ?? [];
+
+            return name === 'button' ? [id, panelId(id)].filter((own) => tag.includes(`"${own}"`)) : id;
+        }));
 
     Array.from(html.matchAll(HEADING_ID), ([, id]) => ids.used.add(id));
 

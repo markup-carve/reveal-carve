@@ -240,6 +240,32 @@ test('the theme shows every panel in static mode', () => {
     assert.deepEqual(shownPanels(page), ['block', 'block']);
 });
 
+test('aria groups on two slides have ids of their own, and the ids an author wrote stay', () => {
+    const aria = carveRenderer(carve, resolveExtensions(
+        [{ name: 'tabs', options: { mode: 'aria' } }, { name: 'codeGroup', options: { mode: 'aria' } }], carve), { sections: false });
+    const group = ':::: code-group\n```js [a]\nx\n```\n```php [b]\ny\n```\n::::';
+    const mine = TABS.replace('::: tab "Two"', '{#mine}\n::: tab "Two"');
+    const page = dom(renderDeck(
+        [TABS, `${TABS}\n\n${group}`, `${mine}\n\n${group}`, '{#tabs-1-1-panel}\nText [link](#tabs-1-1-panel)'].join('\n\n***\n\n'),
+        aria,
+    ).join('\n'));
+    const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);
+    const tabs = [...page.querySelectorAll('button[role="tab"]')];
+
+    assert.equal(tabs.length, 10);
+    assert.equal(new Set(ids).size, ids.length, ids.join(' '));
+    assert.equal(page.querySelector('#tabs-1-1-panel').tagName.toUpperCase(), 'P');
+    assert.equal(page.querySelector('p a').getAttribute('href'), '#tabs-1-1-panel');
+    assert.ok(page.querySelector('.tabs-panel#mine'));
+
+    for (const tab of tabs) {
+        const panel = page.getElementById(tab.getAttribute('aria-controls'));
+
+        assert.equal(panel.parentElement, tab.parentElement);
+        assert.equal(panel.getAttribute('aria-labelledby'), tab.id);
+    }
+});
+
 test('the theme pairs up to twenty tabs with their panels', () => {
     const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
 
