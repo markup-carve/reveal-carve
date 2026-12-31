@@ -167,6 +167,33 @@ test('a step inside a panel nobody can see is not offered', () => {
     assert.equal(stepsOn(document.querySelector('section')).length, 1);
 });
 
+test('a written role on a tab does not offer the steps of its hidden panel', () => {
+    const folded = '<details><summary>Later</summary><p>Hidden.</p></details>';
+
+    for (const role of ['region', 'tab']) {
+        const { document } = setupDom(`<section><div class="tabs" role="tablist">
+<button type="button" role="tab" aria-selected="true" aria-controls="p1">One</button>
+<button type="button" role="tab" aria-selected="false" aria-controls="p2">Two</button>
+<div class="tab-panel tabs-panel" id="p1" role="${role}">shown</div>
+<div class="tab-panel tabs-panel" id="p2" role="${role}" hidden>${folded}</div>
+</div></section>`);
+
+        assert.equal(stepsOn(document.querySelector('section')).length, 1, role);
+    }
+
+    for (const role of ['tabpanel', 'tab']) {
+        const { document } = setupDom(`<section><div class="tabs" role="group">
+<input type="radio" class="tabs-radio" name="t" checked><input type="radio" class="tabs-radio" name="t">
+<div class="tab-panel tabs-panel" role="${role}">shown</div>
+<div class="tab-panel tabs-panel" role="${role}">${folded}</div>
+</div></section>`);
+
+        assert.equal(stepsOn(document.querySelector('section')).length, 1, `radio group, ${role}`);
+        stepsOn(document.querySelector('section'))[0].take();
+        assert.equal(document.querySelectorAll('input')[1].checked, true, `radio group, ${role}`);
+    }
+});
+
 test('a group driven by reveal fragments is left to reveal', () => {
     const { document } = setupDom(`<section><div class="tabs" role="tablist">
 <button type="button" role="tab" aria-selected="true" class="tabs-label">One</button>

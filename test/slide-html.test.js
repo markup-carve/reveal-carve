@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
 
 import { carveRenderer, extensionSpec, resolveExtensions } from '../src/extensions.js';
-import { animateListItems, moveCodeAttributes, pageIds, renderDeck } from '../src/slice.js';
+import { animateListItems, mapElements, moveCodeAttributes, pageIds, renderDeck } from '../src/slice.js';
 import { convert } from '../src/plugin.js';
 import { carve } from './helpers/engine.js';
 import { fakeDeck, setupDom, teardownDom } from './helpers/dom.js';
@@ -183,6 +183,295 @@ test('a tab group with a class of its own keeps the theme classes', () => {
     assert.equal(page.querySelectorAll('.tabs.wide > .tabs-radio').length, 2);
     assert.equal(page.querySelectorAll('.tabs-label').length, 2);
     assert.equal(page.querySelectorAll('.tabs-panel').length, 2);
+});
+
+test('the tab buttons of aria mode get the class the theme styles', () => {
+    const aria = carveRenderer(carve, resolveExtensions([{ name: 'tabs', options: { mode: 'aria' } }], carve));
+    const page = dom(renderDeck(`${TABS}\n\n***\n\n${TABS}`, aria).join('\n'));
+
+    assert.deepEqual(
+        [...page.querySelectorAll('button[role="tab"]')].map((tab) => [tab.className, tab.getAttribute('aria-selected')]),
+        [['tabs-label', 'true'], ['tabs-label', 'false'], ['tabs-label', 'true'], ['tabs-label', 'false']],
+    );
+});
+
+// The display each panel gets from the theme: of the rules that match, the most specific and then the last wins.
+const DISPLAY_RULES = Array.from(
+    readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+        .matchAll(/([^{}]+)\{([^{}]*)\}/g),
+    ([, selectors, body]) => [selectors, /(?:^|[\s;])display:\s*([\w-]+)/.exec(body)?.[1]],
+).filter(([selectors, display]) => display && /-panel/.test(selectors))
+    .flatMap(([selectors, display]) => selectors.split(',').map((selector) => (
+        [selector.trim(), display, selector.match(/\.[\w-]+|\[|:(?!has|not)[\w-]+/g).length])));
+
+function shownPanels(root) {
+    return [...root.querySelectorAll('.tabs-panel, .code-group-panel')].map((panel) => {
+        const rules = DISPLAY_RULES.filter(([selector]) => panel.matches(selector));
+
+        return rules.reduce((best, rule) => (rule[2] >= best[2] ? rule : best))[1];
+    });
+}
+
+for (const mode of ['css', 'aria']) {
+    test(`the theme shows one panel in ${mode} mode, whatever role the author wrote on the tabs or the group`, () => {
+        const engine = carveRenderer(carve, resolveExtensions(
+            [{ name: 'tabs', options: { mode } }, { name: 'codeGroup', options: { mode } }], carve), { sections: false });
+        const roles = ['', '{role=tablist}\n', '{role=group}\n', '{role=region}\n'];
+
+        for (const role of roles) {
+            const code = `${role}:::: code-group\n\`\`\`js [a]\nx\n\`\`\`\n\`\`\`php [b]\ny\n\`\`\`\n::::`;
+            const page = dom(`<div class="reveal">${engine(`${role}${TABS}\n\n${code}`)}</div>`);
+
+            assert.deepEqual(shownPanels(page), ['block', 'none', 'block', 'none'], `group ${role}`);
+
+            for (const tab of ['{role=tabpanel}\n', '{role=region}\n', '{role=tab}\n']) {
+                const tabs = `${role}${TABS.replace(/^::: tab/gm, `${tab}::: tab`)}`;
+
+                assert.deepEqual(shownPanels(dom(`<div class="reveal">${engine(tabs)}</div>`)), ['block', 'none'], role + tab);
+            }
+        }
+    });
+}
+
+test('the padding of a panel stays inside its group', () => {
+    const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
+    const [, body] = /\n\.reveal \.tabs-panel,\n\.reveal \.code-group-panel \{([^}]*)\}/.exec(css);
+
+    assert.match(body, /flex: 0 0 100%/);
+    assert.match(body, /box-sizing: border-box/);
+});
+
+test('the theme shows every panel in static mode', () => {
+    const page = dom(`<div class="reveal">${carveRenderer(carve, resolveExtensions(extensionSpec(), carve), { mode: 'static' })(
+        `{role=tablist}\n${TABS.replace(/^::: tab/gm, '{role=tab}\n::: tab')}`)}</div>`);
+
+    assert.deepEqual(shownPanels(page), ['block', 'block']);
+});
+
+test('aria groups on two slides have ids of their own, and the ids an author wrote stay', () => {
+    const aria = carveRenderer(carve, resolveExtensions(
+        [{ name: 'tabs', options: { mode: 'aria' } }, { name: 'codeGroup', options: { mode: 'aria' } }], carve), { sections: false });
+    const group = ':::: code-group\n```js [a]\nx\n```\n```php [b]\ny\n```\n::::';
+    const mine = TABS.replace('::: tab "Two"', '{#mine}\n::: tab "Two"');
+    const page = dom(renderDeck(
+        [TABS, `${TABS}\n\n${group}`, `${mine}\n\n${group}`, '{#tabs-1-1-panel}\nText [link](#tabs-1-1-panel)'].join('\n\n***\n\n'),
+        aria,
+    ).join('\n'));
+    const ids = [...page.querySelectorAll('[id]')].map((element) => element.id);
+    const tabs = [...page.querySelectorAll('button[role="tab"]')];
+
+    assert.equal(tabs.length, 10);
+    assert.equal(new Set(ids).size, ids.length, ids.join(' '));
+    assert.equal(page.querySelector('#tabs-1-1-panel').tagName.toUpperCase(), 'P');
+    assert.equal(page.querySelector('p a').getAttribute('href'), '#tabs-1-1-panel');
+    assert.ok(page.querySelector('.tabs-panel#mine'));
+
+    for (const tab of tabs) {
+        const panel = page.getElementById(tab.getAttribute('aria-controls'));
+
+        assert.equal(panel.parentElement, tab.parentElement);
+        assert.equal(panel.getAttribute('aria-labelledby'), tab.id);
+    }
+});
+
+const inBothModes = (options) => ['css', 'aria'].map((mode) => [mode, carveRenderer(carve, resolveExtensions(
+    [{ name: 'tabs', options: { mode } }, { name: 'codeGroup', options: { mode } }, 'spoiler'], carve), { sections: false, ...options })]);
+const bothModes = inBothModes({});
+
+test('a written id that reads like the name of a tab group stays, and so does its link', () => {
+    for (const [mode, engine] of bothModes) {
+        const second = `${TABS.replace('::: tab "Two"', '{#tabs-1}\n::: tab "Two"')}\n\n[link](#tabs-1)`;
+        const page = dom(renderDeck(`${TABS}\n\n***\n\n${second}`, engine).join('\n'));
+
+        assert.ok(page.querySelector('section + section .tabs-panel#tabs-1'), mode);
+    }
+});
+
+test('a tab whose class maps to an element keeps its panel', () => {
+    const card = TABS.replace('::: tab "Two"', '{.card role=region}\n::: tab "Two"');
+
+    for (const [mode, engine] of bothModes) {
+        const html = renderDeck(`${TABS}\n\n***\n\n${card}`, engine, { elements: { card: 'figure' } }).join('\n');
+        const page = dom(`<div class="reveal">${html}</div>`);
+        const ids = [...page.querySelectorAll('[id]')].map(({ id }) => id);
+
+        assert.equal(new Set(ids).size, ids.length, mode);
+        assert.ok([...page.querySelectorAll('button')].every((tab) => (
+            page.getElementById(tab.getAttribute('aria-controls')).parentElement === tab.parentElement)), mode);
+        assert.deepEqual(shownPanels(page), ['block', 'none', 'block', 'none'], mode);
+    }
+});
+
+test('a container with the class of a panel still maps to its element', () => {
+    const box = (name) => `{.card .tab-panel .code-group-panel role=region data-w=${name}}\n::: box\nBox\n:::`;
+    const tab = (name, body) => `{.card data-w=${name}}\n:::::: tab "${name}"\n${body}\n::::::`;
+    const inner = ':::: tabs\n{.card data-w=inner}\n::: tab "Inner"\nx\n:::\n::::';
+    const source = [
+        box('alone'),
+        `${box('before')}\n\n::::::: tabs\n${tab('first', box('inside'))}\n${tab('second', `${inner}\n\n${box('below')}`)}\n:::::::\n\n${box('after')}`,
+    ].join('\n\n***\n\n');
+
+    for (const [mode, engine] of bothModes) {
+        for (const elements of [{ card: 'figure' }, { tabs: 'section', card: 'figure' }]) {
+            const page = dom(renderDeck(source, engine, { elements }).join('\n'));
+            const mapped = [...page.querySelectorAll('[data-w]')].map((element) => [element.dataset.w, element.localName]);
+
+            assert.deepEqual(mapped, [
+                ['alone', 'figure'], ['before', 'figure'], ['first', 'div'], ['inside', 'figure'], ['second', 'div'],
+                ['inner', 'div'], ['below', 'figure'], ['after', 'figure'],
+            ], mode);
+        }
+    }
+});
+
+test('markup in the data of a chart does not hide the next panel from the mapping', () => {
+    const chart = '{.chart}\n```json\n{"a": "<div></div>", "b": "<div>", "c": "<!-- <div>"}\n```';
+    const source = `:::: tabs\n{.card}\n::: tab "One"\n${chart}\n:::\n{.card}\n::: tab "Two"\nB\n:::\n::::\n\n{.card}\n::: box\n${chart}\n:::`;
+
+    for (const [mode, engine] of bothModes) {
+        const page = dom(renderDeck(source, engine, { elements: { card: 'figure' } }).join('\n'));
+
+        assert.deepEqual([...page.querySelectorAll('.card')].map(({ localName }) => localName), ['div', 'div', 'figure'], mode);
+    }
+});
+
+test('tab panels stay a div with an id prefix', () => {
+    const source = ':::: tabs\n{.card}\n::: tab "One"\nA\n:::\n{.card}\n::: tab "Two"\nB\n:::\n::::\n\n{.card}\n::: box\nC\n:::';
+
+    for (const idPrefix of ['doc-', 'doc']) {
+        for (const [mode, engine] of inBothModes({ idPrefix })) {
+            const page = dom(renderDeck(source, engine, { elements: { card: 'figure' } }).join('\n'));
+
+            assert.ok(page.querySelector(`[id^="${idPrefix}tabs-1"]`), mode);
+            assert.deepEqual([...page.querySelectorAll('.card')].map(({ localName }) => localName), ['div', 'div', 'figure'], `${mode} ${idPrefix}`);
+        }
+    }
+});
+
+test('an element whose name starts with script or div does not shift the end of a container', () => {
+    const html = '<div class="card"><script-example>a</script-example><div-x>b</div-x></div><div class="chart"><script type="application/json">{}</script></div>';
+
+    assert.equal(mapElements(html, { card: 'figure' }), html.replace('<div class="card">', '<figure class="card">').replace('</div-x></div>', '</div-x></figure>'));
+    assert.equal(
+        mapElements('<div class="card"><div-x class="card">b</div-x></div>', { card: 'figure' }),
+        '<figure class="card"><div-x class="card">b</div-x></figure>',
+    );
+});
+
+test('a container behind a radio input or button of the author maps to its element', () => {
+    const card = '<div class="card">x</div>';
+
+    for (const html of [
+        `<input type="radio" name="size"><label>S</label>${card}`,
+        `<button type="button" role="tab" id="own">S</button>${card}`,
+        `<input type="radio" name="tabs-1" id="tabs-1-0"><label for="tabs-1-0">S</label>${card}`,
+        `<input type="radio" name="size"><label>S</label>${card.replace('card', 'card tab-panel')}`,
+    ]) {
+        assert.match(mapElements(html, { card: 'figure' }), /<figure class="card[^>]*>x<\/figure>$/, html);
+    }
+});
+
+test('in generated decks every id is unique and every reference finds its element', () => {
+    const written = [
+        'tabs-1', 'tabs-1-0', 'tabs-1-1', 'tabs-1-0-panel', 'tabs-1-1-panel', 'tabs-2', 'tabs-2-0', 'codegroup-1',
+        'codegroup-1-tab-1', 'codegroup-1-panel-1', 'codegroup-1-panel-2', 's2-tabs-1', 's2-tabs-1-0', 's2-tabs-1-1-panel',
+        's3-tabs-1-0', 's2-codegroup-1-tab-1', 's3-codegroup-1-panel-1', 'fn1', 'fnref1', 's2-fn1', 'mine',
+    ];
+    const optionSets = [
+        {}, { elements: { card: 'figure', wide: 'section' } }, { animateLists: true }, { revealSpoilers: true },
+        { elements: { tabs: 'section', card: 'article' }, revealSpoilers: true, animateLists: true },
+    ];
+    let seed = 7;
+    const random = (below) => {
+        seed = (seed * 48271) % 2147483647;
+
+        return seed % below;
+    };
+
+    for (let run = 0; run < 400; run += 1) {
+        const [mode, engine] = bothModes[run % 2];
+        const options = optionSets[random(optionSets.length)];
+        const free = [...written];
+        const links = [];
+        const take = () => free.splice(random(free.length), 1)[0];
+        const attributes = () => {
+            const parts = [random(4) ? '' : '.card', random(4) ? '' : 'role=region', random(5) ? '' : '.wide'].filter(Boolean);
+
+            if (!random(3) && free.length) {
+                const id = take();
+                links.push(id);
+                parts.push(random(2) ? `#${id}` : `id=${id}`, `data-w=${id}`);
+            }
+
+            return parts.length ? `{${parts.join(' ')}}\n` : '';
+        };
+        const blocks = [
+            () => `${attributes()}Text[^n]`,
+            () => `${attributes()}- item\n- item`,
+            () => `${attributes()}::: box\nBox\n:::`,
+            () => `${attributes()}= Heading ${seed}`,
+            () => `${attributes()}:::: code-group\n\`\`\`js [a]\nx\n\`\`\`\n\`\`\`js [b]\ny\n\`\`\`\n::::`,
+            () => '[secret]{.spoiler}',
+            () => (free.length ? `= ${take()}` : 'Text'),
+            () => tabs(1),
+            () => tabs(0),
+        ];
+        const tabs = (depth) => {
+            const fence = ':'.repeat(5 + 2 * depth);
+            const body = () => (depth && random(2) ? tabs(depth - 1) : blocks[random(3)]());
+
+            return `${attributes()}${fence}: tabs\n${attributes()}${fence} tab "A"\n${body()}\n${fence}\n`
+                + `${attributes()}${fence} tab "B"\n${body()}\n${fence}\n${fence}:`;
+        };
+        const slides = Array.from({ length: 2 + random(3) }, () => (
+            Array.from({ length: 1 + random(4) }, () => blocks[random(blocks.length)]()).join(random(6) ? '\n\n' : '\n\n%% notes\n\n')));
+        const body = slides.reduce((all, slide) => `${all}\n\n${random(4) ? '***' : '--'}\n\n${slide}`);
+        const source = `${body}\n\n***\n\n${links.map((id) => `[to](#${id})`).join('\n')}\n\n[^n]: Note`;
+        const page = dom(renderDeck(source, engine, options).join('\n'));
+        const message = `run ${run} ${mode} ${JSON.stringify(options)}\n${source}`;
+        const ids = [...page.querySelectorAll('[id]')].map(({ id }) => id);
+        const find = (id) => page.querySelector(`[id="${id}"]`);
+        const slideOf = (node) => {
+            let slide = node;
+
+            while (slide && slide.parentElement?.tagName !== 'BODY') {
+                slide = slide.parentElement;
+            }
+
+            return slide;
+        };
+
+        assert.deepEqual(ids.filter((id, at) => ids.indexOf(id) !== at), [], message);
+
+        for (const id of links) {
+            assert.equal(find(id)?.getAttribute('data-w'), id, `${id} in ${message}`);
+            assert.ok(page.querySelector(`a[href="#${id}"]`), `link to ${id} in ${message}`);
+        }
+
+        for (const tab of page.querySelectorAll('button[role="tab"]')) {
+            const panel = find(tab.getAttribute('aria-controls'));
+
+            assert.equal(panel?.parentElement, tab.parentElement, message);
+            assert.equal(panel.getAttribute('aria-labelledby'), tab.id, message);
+        }
+
+        for (const label of page.querySelectorAll('label[for]')) {
+            assert.equal(find(label.getAttribute('for'))?.parentElement, label.parentElement, message);
+        }
+
+        for (const radio of page.querySelectorAll('input[type="radio"]')) {
+            const group = page.querySelectorAll(`input[name="${radio.getAttribute('name')}"]`);
+
+            assert.ok([...group].every((other) => other.parentElement === radio.parentElement), message);
+        }
+
+        for (const note of page.querySelectorAll('a[role="doc-noteref"], a[role="doc-backlink"]')) {
+            const target = find(note.getAttribute('href').slice(1));
+
+            assert.ok(target, message);
+            assert.equal(slideOf(target), slideOf(note), message);
+        }
+    }
 });
 
 test('the theme pairs up to twenty tabs with their panels', () => {

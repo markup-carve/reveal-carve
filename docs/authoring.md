@@ -84,6 +84,9 @@ Reveal.initialize({
 });
 ```
 
+A tab with such a class keeps the `<div>` of its panel, because the theme counts
+the panels by their element.
+
 The source stays pure Carve, so `carve lint` still checks it and the Markdown
 handout still reads it. Raw HTML in the source would reach the HTML target only:
 plain text, ANSI and the handout drop it.

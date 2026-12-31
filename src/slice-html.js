@@ -176,11 +176,17 @@ export function mapElements(html, map) {
 
     for (const name of names) {
         const element = map[name];
-        const opening = new RegExp(`<div([^>]*\\bclass="[^"]*\\b${name}\\b[^"]*"[^>]*)>`, 'g');
+        const opening = new RegExp(`<div(?=\\s)([^>]*\\bclass="[^"]*\\b${name}\\b[^"]*"[^>]*)>`, 'g');
+        // The theme counts the panels of a group by their tag.
+        const panels = panelStarts(result);
         const positions = [];
         let match;
 
         while ((match = opening.exec(result)) !== null) {
+            if (panels.has(match.index)) {
+                continue;
+            }
+
             positions.push({ start: match.index, length: match[0].length, attrs: match[1] });
         }
 
@@ -204,16 +210,50 @@ export function mapElements(html, map) {
     return result;
 }
 
+// The radio inputs with their labels, or the tab buttons, that the engine writes at the start of a group.
+// `idPrefix` can stand in front of their ids.
+const GROUP_CONTROLS = new RegExp('(?:<input type="radio"[^>]* name="[^"]*(?:tabs|codegroup)-\\d+"[^>]*><label\\b[^>]*>[\\s\\S]*?</label>)+'
+    + '|(?:<button type="button" role="tab"[^>]* id="[^"]*(?:tabs|codegroup)-\\d+-[^>]*>[\\s\\S]*?</button>)+', 'g');
+const PANEL = /<div\b[^>]*\sclass="(?:[^"]*\s)?(?:tab|code-group)-panel[\s"][^>]*>/y;
+
+/** Where the panels of the tab and code groups start: the `<div>`s with their class that follow the controls. */
+function panelStarts(html) {
+    const starts = new Set();
+
+    for (const { 0: controls, index } of html.matchAll(GROUP_CONTROLS)) {
+        let at = index + controls.length;
+
+        while ((PANEL.lastIndex = at, PANEL.test(html))) {
+            starts.add(at);
+
+            const close = matchingCloseTag(html, PANEL.lastIndex);
+
+            if (close === -1) {
+                break;
+            }
+
+            at = close + '</div>'.length;
+        }
+    }
+
+    return starts;
+}
+
 /**
  * Index of the `</div>` that closes the `<div>` whose body starts at `from`.
  */
 function matchingCloseTag(html, from) {
-    const tag = /<(\/?)div\b[^>]*>/g;
+    // The data of a chart can hold tags as text.
+    const tag = /<script(?=[\s>])[\s\S]*?<\/script>|<!--[\s\S]*?-->|<(\/?)div(?=[\s>])[^>]*>/g;
     tag.lastIndex = from;
     let depth = 0;
     let match;
 
     while ((match = tag.exec(html)) !== null) {
+        if (match[1] === undefined) {
+            continue;
+        }
+
         if (match[1] === '/') {
             if (depth === 0) {
                 return match.index;
@@ -336,11 +376,11 @@ export function keepInlineCodeMarkup(html) {
 }
 
 // The ids the engine numbers from one in every render: footnotes, tab groups and code groups.
-const NUMBERED = '(?:fn|fnref)\\d+(?:-\\d+)?|tabs-\\d+(?:-\\d+)?|codegroup-\\d+(?:-tab-\\d+)?';
+const NUMBERED = '(?:fn|fnref)\\d+(?:-\\d+)?|tabs-\\d+(?:-\\d+(?:-panel)?)?|codegroup-\\d+(?:-(?:tab|panel)-\\d+)?';
 // The elements that carry or point at one, and the attributes that do.
-const NUMBERED_TAG = new RegExp(`<(a|li|input|label)\\b[^>]*?"#?(?:${NUMBERED})"[^>]*>`, 'g');
+const NUMBERED_TAG = new RegExp(`<(a|li|input|label|button|div)\\b[^>]*?"#?(?:${NUMBERED})"[^>]*>`, 'g');
 const HEADING_ID = new RegExp(`<h[1-6]\\b[^>]*\\sid="((?:s\\d+-)?(?:${NUMBERED}))"`, 'g');
-const NUMBERED_USE = new RegExp(`(\\s(?:(?:id|name|for)="|href="#))(${NUMBERED})"`, 'g');
+const NUMBERED_USE = new RegExp(`(\\s(?:(?:id|name|for|aria-controls|aria-labelledby)="|href="#))(${NUMBERED})"`, 'g');
 // The same ids and every prefixed one, as an author may write them: `{#fn1}` or `id="fn1"`.
 const AUTHORED_ID = new RegExp(`(?:\\{[^{}\\n]*?#|\\bid=["']?)(s\\d+-[^\\s"'{}<>]+|(?:${NUMBERED})(?![\\w-]))`, 'g');
 
@@ -361,6 +401,9 @@ export function hasNumberedHeading(source) {
 export function pageIds(source, used = []) {
     return { used: new Set([...used, ...Array.from(source.matchAll(AUTHORED_ID), (match) => match[1])]), next: 2 };
 }
+
+/** The id the engine gives the panel of a tab button. */
+const panelId = (id) => (id.startsWith('tabs-') ? `${id}-panel` : id.replace('-tab-', '-panel-'));
 
 /** Take `own` ids on a page; returns the prefix that keeps them unique, empty if all of them are free. */
 function reserveIds(own, ids) {
@@ -393,12 +436,19 @@ export function uniqueIds(html, ids) {
         switch (name) {
             case 'a': return /\srole="doc-(?:noteref|backlink)"/.test(tag);
             case 'li': return notes !== -1 && offset > notes && referred.has(/\sid="([^"]+)"/.exec(tag)?.[1]);
+            case 'div': return /\sclass="(?:[^"]*\s)?(?:tab|code-group)-panel[\s"]/.test(tag);
+            case 'button': return /\srole="tab"/.test(tag) && /\sid="(?:tabs|codegroup)-/.test(tag);
             default: return /\s(?:id|for)="(?:tabs|codegroup)-/.test(tag) && (name === 'label' || /\stype="radio"/.test(tag));
         }
     };
     const own = new Set(tags
-        .filter(({ 0: tag, 1: name, index }) => generated(tag, name, index))
-        .flatMap(([tag]) => /\sid="([^"]+)"/.exec(tag)?.[1] ?? []));
+        // The id of a panel may be the author's, so its button tells which one the engine wrote.
+        .filter(({ 0: tag, 1: name, index }) => name !== 'div' && generated(tag, name, index))
+        .flatMap(([tag, name]) => {
+            const id = /\sid="([^"]+)"/.exec(tag)?.[1] ?? [];
+
+            return name === 'button' ? [id, panelId(id)].filter((own) => tag.includes(`"${own}"`)) : id;
+        }));
 
     Array.from(html.matchAll(HEADING_ID), ([, id]) => ids.used.add(id));
 
@@ -408,11 +458,10 @@ export function uniqueIds(html, ids) {
         return html;
     }
 
-    // The radios of a group share its name, which is the start of their ids.
-    const renamed = new Set([...own, ...Array.from(own, (id) => id.replace(/^(tabs-\d+|codegroup-\d+).*/, '$1'))]);
-
+    // The name that the radios of a group share is no id: an author can write the same one as an id.
     return html.replace(NUMBERED_TAG, (tag, name, offset) => (generated(tag, name, offset)
-        ? tag.replace(NUMBERED_USE, (use, attribute, id) => (renamed.has(id) ? `${attribute}${prefix}${id}"` : use))
+        ? tag.replace(NUMBERED_USE, (use, attribute, id) => (
+            own.has(id) || (name === 'input' && attribute.endsWith('name="')) ? `${attribute}${prefix}${id}"` : use))
         : tag));
 }
 

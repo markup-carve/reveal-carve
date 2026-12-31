@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
+import { carveRenderer, resolveExtensions } from '../src/extensions.js';
 import { setupTabs } from '../src/tabs.js';
 import { fakeDeck, setupDom, teardownDom } from './helpers/dom.js';
+import { carve } from './helpers/engine.js';
 
 afterEach(teardownDom);
 
@@ -489,4 +491,72 @@ test('fragment markers of nested groups follow the panels', () => {
 
     assert.deepEqual([...document.querySelectorAll('.carve-tab-step')].map((marker) => marker.parentElement.id),
         ['a', 'out', 'b']);
+});
+
+const aria = carveRenderer(carve, resolveExtensions([{ name: 'tabs', options: { mode: 'aria' } }, 'details'], carve));
+const group = (fence, ...tabs) => `${fence}: tabs\n${tabs.map(([attributes, label, body]) => (
+    `${attributes}\n${fence} tab "${label}"\n${body}\n${fence}`)).join('\n')}\n${fence}:`;
+const shownPanels = (document) => [...document.querySelectorAll('.tab-panel')]
+    .filter((panel) => !panel.closest('[hidden]')).map((panel) => panel.id);
+const click = (document, id) => document.getElementById(id).dispatchEvent(
+    new globalThis.window.Event('click', { bubbles: true }),
+);
+
+for (const role of ['region', 'group', 'tab']) {
+    test(`tabs with the role ${role} written on them switch`, () => {
+        const source = group(':::', [`{role=${role}}`, 'One', 'a'], [`{role=${role}}`, 'Two', 'b'], ['', 'Three', 'c']);
+        const { document } = setupDom(`<section>${aria(source)}</section>`);
+
+        setupTabs(deckWithSlide(document), { tabs: true });
+
+        click(document, 'tabs-1-1');
+        assert.deepEqual(shownPanels(document), ['tabs-1-1-panel']);
+        press(document.getElementById('tabs-1-1'), 'End');
+        assert.deepEqual(shownPanels(document), ['tabs-1-2-panel']);
+        documentKey('ArrowUp');
+        assert.deepEqual(shownPanels(document), ['tabs-1-1-panel']);
+        assert.equal(document.querySelectorAll('[aria-selected]').length, 3);
+    });
+}
+
+test('groups with written roles switch on their own, nested and side by side', () => {
+    const inner = group(':::', ['{role=region}', 'A', 'a'], ['{role=region}', 'B', 'b']);
+    const source = `${group('::::::', ['{role=region}', 'One', inner], ['{role=group}', 'Two', 'c'])}\n\n${inner}`;
+    const { document } = setupDom(`<section>${aria(source)}</section>`);
+
+    setupTabs(fakeDeck(document), { tabs: true });
+
+    click(document, 'tabs-2-1');
+    assert.deepEqual(shownPanels(document), ['tabs-1-0-panel', 'tabs-2-1-panel', 'tabs-3-0-panel']);
+    click(document, 'tabs-1-1');
+    assert.deepEqual(shownPanels(document), ['tabs-1-1-panel', 'tabs-3-0-panel']);
+    click(document, 'tabs-3-1');
+    assert.deepEqual(shownPanels(document), ['tabs-1-1-panel', 'tabs-3-1-panel']);
+});
+
+test('groups with the same ids on two slides switch on their own', () => {
+    const slide = `<section>${aria(group(':::', ['{role=region}', 'A', 'a'], ['{role=region}', 'B', 'b']))}</section>`;
+    const { document } = setupDom(slide + slide);
+
+    setupTabs(fakeDeck(document), { tabs: true });
+    document.querySelectorAll('section')[1].querySelectorAll('button')[1].dispatchEvent(
+        new globalThis.window.Event('click', { bubbles: true }),
+    );
+
+    assert.deepEqual([...document.querySelectorAll('.tab-panel')].map((panel) => panel.hidden), [false, true, true, false]);
+});
+
+test('a role written on the group leaves its tabs working', () => {
+    const source = `{role=group}\n${group(':::', ['', 'One', 'a'], ['', 'Two', 'b'])}`;
+
+    for (const tabs of [true, 'fragments']) {
+        const { document } = setupDom(`<section>${aria(source)}</section>`);
+
+        setupTabs(fakeDeck(document), { tabs });
+        click(document, 'tabs-1-1');
+
+        assert.deepEqual(shownPanels(document), ['tabs-1-1-panel']);
+        assert.equal(document.querySelectorAll('.carve-tab-step').length, tabs === true ? 0 : 1);
+        assert.equal(document.querySelector('.tabs').getAttribute('aria-orientation'), null);
+    }
 });

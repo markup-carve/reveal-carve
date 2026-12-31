@@ -8,7 +8,7 @@
  * again. Left and right are never touched - those are how a talk moves.
  */
 
-import { currentIndex, isChecked, radiosOf, select, tabsOf, VERTICAL } from './tabs.js';
+import { currentIndex, isChecked, panelsOf, radiosOf, select, tabsOf, VERTICAL } from './tabs.js';
 
 const INTERACTIVE = '[role="tablist"], .tabs, .code-group, details, .spoiler';
 
@@ -58,26 +58,23 @@ function groupSteps(group) {
  * see is not a step: pressing the key would open something off screen.
  */
 function inHiddenPanel(node) {
-    for (let el = node.parentElement; el; el = el.parentElement) {
-        if (el.matches('[role="tabpanel"]')) {
-            if (el.hasAttribute('hidden')) {
+    for (let el = node.parentElement; el?.parentElement; el = el.parentElement) {
+        const group = el.parentElement;
+        const radios = el.matches('.tabs-panel, .code-group-panel') ? radiosOf(group) : [];
+
+        if (!radios.length) {
+            if (el.hasAttribute('hidden') && panelsOf(group).includes(el)) {
                 return true;
             }
 
             continue;
         }
 
-        if (!el.matches('.tabs-panel, .code-group-panel')) {
-            continue;
-        }
-
-        const group = el.parentElement;
         const panels = [...group.children].filter((child) => child.matches('.tabs-panel, .code-group-panel'));
-        const radios = radiosOf(group);
 
         // css mode: panel three belongs to radio three, the same way the
         // stylesheet pairs them.
-        if (radios.length && panels.indexOf(el) !== Math.max(0, radios.findIndex(isChecked))) {
+        if (panels.indexOf(el) !== Math.max(0, radios.findIndex(isChecked))) {
             return true;
         }
     }
