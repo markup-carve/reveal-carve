@@ -26,12 +26,19 @@ import { moveDeck, setupSlideSteps, setupSpoilers } from './steps.js';
 
 export const VERTICAL = { ArrowUp: -1, ArrowDown: 1 };
 
+/**
+ * The panels a group's tabs control. An author can write any role on a panel, and
+ * ids repeat between slides, so both the relation and the group decide.
+ */
 export function panelsOf(group) {
-    return [...group.querySelectorAll(':scope > [role="tabpanel"]')];
+    const controlled = tabsOf(group).map((tab) => tab.getAttribute('aria-controls')).filter(Boolean);
+
+    return [...group.children].filter((child) => controlled.includes(child.id) || child.matches('[role="tabpanel"]'));
 }
 
+/** The tabs of a group, without a panel whose author wrote `role=tab` on it. */
 export function tabsOf(group) {
-    return [...group.querySelectorAll(':scope > [role="tab"]')];
+    return [...group.querySelectorAll(':scope > [role="tab"]:not(.tab-panel)')];
 }
 
 /** The radios of a group itself, without those of a group in one of its panels. */
