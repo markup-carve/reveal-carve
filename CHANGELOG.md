@@ -24,6 +24,7 @@ This patch fixes handouts, footnotes, includes and tabs in decks, and needs Node
 - Ids of footnotes, tab groups, headings and repeated spoiler slides are unique on the page. From the second slide on, generated ids can have a prefix such as `s2-fn1`; ids you write stay (#103, #108).
 - Stepping through nested tabs shows every panel instead of an empty slide. A panel opens its own details and spoilers before the next panel shows (#110).
 - Tab groups show the right panel for up to 20 tabs, also with a class on the group or an id, class or language on a tab (#103, #110).
+- In `aria` mode, the theme styles the tab buttons and marks the selected one (#113).
 - List steps leave the data of charts and other scripts alone (#103).
 - A section include (`{{ file.crv #Section }}`) brings in only that section, with the definitions it uses (#100).
 - `reveal-carve upgrade` leaves files that a deck includes as code, and the content of tilde fences, alone (#100, #102).

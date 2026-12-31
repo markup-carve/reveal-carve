@@ -185,6 +185,16 @@ test('a tab group with a class of its own keeps the theme classes', () => {
     assert.equal(page.querySelectorAll('.tabs-panel').length, 2);
 });
 
+test('the tab buttons of aria mode get the class the theme styles', () => {
+    const aria = carveRenderer(carve, resolveExtensions([{ name: 'tabs', options: { mode: 'aria' } }], carve));
+    const page = dom(renderDeck(`${TABS}\n\n***\n\n${TABS}`, aria).join('\n'));
+
+    assert.deepEqual(
+        [...page.querySelectorAll('button[role="tab"]')].map((tab) => [tab.className, tab.getAttribute('aria-selected')]),
+        [['tabs-label', 'true'], ['tabs-label', 'false'], ['tabs-label', 'true'], ['tabs-label', 'false']],
+    );
+});
+
 test('the theme pairs up to twenty tabs with their panels', () => {
     const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
 
