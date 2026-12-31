@@ -219,7 +219,7 @@ test('the handout keeps the numbers of the writer and of the author', async () =
     const toMarkdown = await findMarkdownWriter(carve);
 
     assert.equal(buildHandout('See ^[^7]', toMarkdown), 'See [^1]\n\n[^1]: ^7\n');
-    assert.equal(buildHandout('See [\\^7](url)^[one]', toMarkdown), 'See [^7](url)[^1]\n\n[^1]: one\n');
+    assert.equal(buildHandout('See [\\^7](url)^[one]', toMarkdown), 'See [\\^7](url)[^1]\n\n[^1]: one\n');
     assert.equal(
         buildHandout('A[^a] ^[inline]\n\n[^a]: alpha ^[inner]', toMarkdown),
         'A[^a] [^1]\n\n[^1]: inline\n[^a]: alpha [^2]\n[^2]: inner\n',

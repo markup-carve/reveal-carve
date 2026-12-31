@@ -33,7 +33,7 @@ test('Reveal highlighting keeps lazy markers, lists and footnote descriptions di
     const hljs = await highlighter();
     assert.equal(highlighted('a\n: \n', hljs).querySelector('.hljs-bullet, .hljs-title'), null);
     assert.equal(highlighted('a\n\n- x\n', hljs).querySelector('.hljs-bullet')?.textContent, '-');
-    const footnote = highlighted('[^a]:\n    :: term\n    : desc\n', hljs);
+    const footnote = highlighted('[^a]: note\n\n    :: term\n    : desc\n', hljs);
     assert.match(footnote.querySelector('.hljs-title')?.textContent ?? '', /:: term/);
     assert.equal(footnote.querySelector('.hljs-punctuation')?.textContent, '    :');
 });
