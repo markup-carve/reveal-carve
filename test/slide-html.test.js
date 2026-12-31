@@ -301,6 +301,28 @@ test('a tab whose class maps to an element keeps its panel', () => {
     }
 });
 
+test('a container with the class of a panel still maps to its element', () => {
+    const box = (name) => `{.card .tab-panel .code-group-panel role=region data-w=${name}}\n::: box\nBox\n:::`;
+    const tab = (name, body) => `{.card data-w=${name}}\n:::::: tab "${name}"\n${body}\n::::::`;
+    const inner = ':::: tabs\n{.card data-w=inner}\n::: tab "Inner"\nx\n:::\n::::';
+    const source = [
+        box('alone'),
+        `${box('before')}\n\n::::::: tabs\n${tab('first', box('inside'))}\n${tab('second', `${inner}\n\n${box('below')}`)}\n:::::::\n\n${box('after')}`,
+    ].join('\n\n***\n\n');
+
+    for (const [mode, engine] of bothModes) {
+        for (const elements of [{ card: 'figure' }, { tabs: 'section', card: 'figure' }]) {
+            const page = dom(renderDeck(source, engine, { elements }).join('\n'));
+            const mapped = [...page.querySelectorAll('[data-w]')].map((element) => [element.dataset.w, element.localName]);
+
+            assert.deepEqual(mapped, [
+                ['alone', 'figure'], ['before', 'figure'], ['first', 'div'], ['inside', 'figure'], ['second', 'div'],
+                ['inner', 'div'], ['below', 'figure'], ['after', 'figure'],
+            ], mode);
+        }
+    }
+});
+
 test('in generated decks every id is unique and every reference finds its element', () => {
     const written = [
         'tabs-1', 'tabs-1-0', 'tabs-1-1', 'tabs-1-0-panel', 'tabs-1-1-panel', 'tabs-2', 'tabs-2-0', 'codegroup-1',

@@ -177,12 +177,13 @@ export function mapElements(html, map) {
     for (const name of names) {
         const element = map[name];
         const opening = new RegExp(`<div([^>]*\\bclass="[^"]*\\b${name}\\b[^"]*"[^>]*)>`, 'g');
+        // The theme counts the panels of a group by their tag.
+        const panels = panelStarts(result);
         const positions = [];
         let match;
 
         while ((match = opening.exec(result)) !== null) {
-            // The theme counts the panels of a group by their tag.
-            if (/\sclass="(?:[^"]*\s)?(?:tab|code-group)-panel[\s"]/.test(match[0])) {
+            if (panels.has(match.index)) {
                 continue;
             }
 
@@ -207,6 +208,33 @@ export function mapElements(html, map) {
     }
 
     return result;
+}
+
+// All the radio inputs with their labels, or all the tab buttons, that the engine writes at the start of a group.
+const GROUP_CONTROLS = new RegExp('(?:<input type="radio"[^>]*><label\\b[^>]*>[\\s\\S]*?</label>)+'
+    + '|(?:<button type="button" role="tab"[^>]*>[\\s\\S]*?</button>)+', 'g');
+
+/** Where the panels of the tab and code groups start: the `<div>`s that follow the controls. */
+function panelStarts(html) {
+    const starts = new Set();
+
+    for (const { 0: controls, index } of html.matchAll(GROUP_CONTROLS)) {
+        let at = index + controls.length;
+
+        while (html.startsWith('<div', at)) {
+            starts.add(at);
+
+            const close = matchingCloseTag(html, html.indexOf('>', at) + 1);
+
+            if (close === -1) {
+                break;
+            }
+
+            at = close + '</div>'.length;
+        }
+    }
+
+    return starts;
 }
 
 /**
