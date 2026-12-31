@@ -195,6 +195,17 @@ test('the tab buttons of aria mode get the class the theme styles', () => {
     );
 });
 
+test('the theme shows a panel by its class and group, whatever role the author wrote', () => {
+    const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
+
+    assert.doesNotMatch(css, /role="tabpanel"/);
+
+    for (const group of ['tabs', 'code-group']) {
+        assert.ok(css.includes(`.reveal .${group}[role="tablist"] > .${group}-panel:not([hidden])`), group);
+        assert.ok(css.includes(`.reveal .${group}:not(:has(.${group}-radio)):not([role="tablist"]) .${group}-panel`), group);
+    }
+});
+
 test('the theme pairs up to twenty tabs with their panels', () => {
     const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
 

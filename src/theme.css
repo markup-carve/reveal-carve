@@ -387,7 +387,6 @@
 }
 
 .reveal .tabs-panel,
-.reveal [role="tabpanel"],
 .reveal .code-group-panel {
     flex: 0 0 100%;
     order: 1;
@@ -403,27 +402,22 @@
 }
 
 .reveal .tabs-panel > :first-child,
-.reveal [role="tabpanel"] > :first-child,
 .reveal .code-group-panel > :first-child {
     margin-top: 0;
 }
 
 .reveal .tabs-panel > :last-child,
-.reveal [role="tabpanel"] > :last-child,
 .reveal .code-group-panel > :last-child {
     margin-bottom: 0;
 }
 
 .reveal .tabs-panel p,
-.reveal [role="tabpanel"] p,
 .reveal .code-group-panel p {
     margin: 0 0 0.5em;
 }
 
 .reveal .tabs-panel ul,
 .reveal .tabs-panel ol,
-.reveal [role="tabpanel"] ul,
-.reveal [role="tabpanel"] ol,
 .reveal .code-group-panel ul,
 .reveal .code-group-panel ol {
     display: block;
@@ -433,13 +427,11 @@
 }
 
 .reveal .tabs-panel li,
-.reveal [role="tabpanel"] li,
 .reveal .code-group-panel li {
     margin: 0 0 0.25em;
 }
 
 .reveal .tabs-panel table,
-.reveal [role="tabpanel"] table,
 .reveal .code-group-panel table {
     font-size: 0.9em;
     margin: 0 0 0.4em;
@@ -448,7 +440,6 @@
 /* The quote keeps room for its mark: taking the left padding away is what
    drops the glyph on top of the first word. */
 .reveal .tabs-panel blockquote,
-.reveal [role="tabpanel"] blockquote,
 .reveal .code-group-panel blockquote {
     font-size: 0.95em;
     margin: 0.5em 0;
@@ -456,7 +447,6 @@
 }
 
 .reveal .tabs-panel blockquote::before,
-.reveal [role="tabpanel"] blockquote::before,
 .reveal .code-group-panel blockquote::before {
     font-size: 2em;
     left: 0.3em;
@@ -466,7 +456,6 @@
 /* Code in a panel is already inside a box, so it is set smaller again rather
    than at the slide's code size. */
 .reveal .tabs-panel pre,
-.reveal [role="tabpanel"] pre,
 .reveal .code-group-panel pre {
     font-size: 0.75em;
     margin: 0.3em 0;
@@ -529,23 +518,18 @@
 /* aria mode has no radios either: the runtime marks the panels it hides with
    `hidden`, so whatever is left is the one on show. Without this the rule above
    hides every panel and the group is a strip of labels over nothing. */
-.reveal .tabs[role="tablist"] .tabs-panel:not([hidden]),
-.reveal [role="tabpanel"]:not([hidden]) {
+.reveal .tabs[role="tablist"] > .tabs-panel:not([hidden]),
+.reveal .code-group[role="tablist"] > .code-group-panel:not([hidden]) {
     display: block;
 }
 
 /* Static mode has no radios at all: every panel is shown. */
 .reveal .tabs:not(:has(.tabs-radio)):not([role="tablist"]) .tabs-panel,
-.reveal .code-group:not(:has(.code-group-radio)) .code-group-panel {
+.reveal .code-group:not(:has(.code-group-radio)):not([role="tablist"]) .code-group-panel {
     display: block;
 }
 
-.reveal [role="tabpanel"][hidden] {
-    display: none;
-}
-
-.reveal .tabs-panel > :first-child,
-.reveal [role="tabpanel"] > :first-child {
+.reveal .tabs-panel > :first-child {
     margin-top: 0;
 }
 
