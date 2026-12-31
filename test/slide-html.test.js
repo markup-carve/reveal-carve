@@ -233,6 +233,14 @@ for (const mode of ['css', 'aria']) {
     });
 }
 
+test('the padding of a panel stays inside its group', () => {
+    const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
+    const [, body] = /\n\.reveal \.tabs-panel,\n\.reveal \.code-group-panel \{([^}]*)\}/.exec(css);
+
+    assert.match(body, /flex: 0 0 100%/);
+    assert.match(body, /box-sizing: border-box/);
+});
+
 test('the theme shows every panel in static mode', () => {
     const page = dom(`<div class="reveal">${carveRenderer(carve, resolveExtensions(extensionSpec(), carve), { mode: 'static' })(
         `{role=tablist}\n${TABS.replace(/^::: tab/gm, '{role=tab}\n::: tab')}`)}</div>`);

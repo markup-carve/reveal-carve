@@ -389,6 +389,8 @@
 .reveal .tabs-panel,
 .reveal .code-group-panel {
     flex: 0 0 100%;
+    /* With the padding outside, a panel is wider than its group, which cuts it off. */
+    box-sizing: border-box;
     order: 1;
     /* A panel is a box inside a slide, not the slide itself: at the deck's own
        type size two bullets fill it. Everything in it is set down one step and

@@ -27,6 +27,7 @@ This patch fixes handouts, footnotes, includes and tabs in decks, and needs Node
 - In `aria` mode, the theme styles the tab buttons and marks the selected one (#113).
 - Tabs in `aria` mode switch when a tab or its group carries a role you wrote, such as `{role=region}` (#114).
 - A tab group whose tabs carry `{role=tabpanel}` shows only the selected panel, and so does a code group in `aria` mode (#112).
+- A wide block in a tab or code group panel, such as folded details, a table, a quote or nested tabs, is no longer cut off at the right edge (#111).
 - List steps leave the data of charts and other scripts alone (#103).
 - A section include (`{{ file.crv #Section }}`) brings in only that section, with the definitions it uses (#100).
 - `reveal-carve upgrade` leaves files that a deck includes as code, and the content of tilde fences, alone (#100, #102).
