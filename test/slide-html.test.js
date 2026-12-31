@@ -274,8 +274,9 @@ test('aria groups on two slides have ids of their own, and the ids an author wro
     }
 });
 
-const bothModes = ['css', 'aria'].map((mode) => [mode, carveRenderer(carve, resolveExtensions(
-    [{ name: 'tabs', options: { mode } }, { name: 'codeGroup', options: { mode } }, 'spoiler'], carve), { sections: false })]);
+const inBothModes = (options) => ['css', 'aria'].map((mode) => [mode, carveRenderer(carve, resolveExtensions(
+    [{ name: 'tabs', options: { mode } }, { name: 'codeGroup', options: { mode } }, 'spoiler'], carve), { sections: false, ...options })]);
+const bothModes = inBothModes({});
 
 test('a written id that reads like the name of a tab group stays, and so does its link', () => {
     for (const [mode, engine] of bothModes) {
@@ -332,6 +333,29 @@ test('markup in the data of a chart does not hide the next panel from the mappin
 
         assert.deepEqual([...page.querySelectorAll('.card')].map(({ localName }) => localName), ['div', 'div', 'figure'], mode);
     }
+});
+
+test('tab panels stay a div with an id prefix', () => {
+    const source = ':::: tabs\n{.card}\n::: tab "One"\nA\n:::\n{.card}\n::: tab "Two"\nB\n:::\n::::\n\n{.card}\n::: box\nC\n:::';
+
+    for (const idPrefix of ['doc-', 'doc']) {
+        for (const [mode, engine] of inBothModes({ idPrefix })) {
+            const page = dom(renderDeck(source, engine, { elements: { card: 'figure' } }).join('\n'));
+
+            assert.ok(page.querySelector(`[id^="${idPrefix}tabs-1"]`), mode);
+            assert.deepEqual([...page.querySelectorAll('.card')].map(({ localName }) => localName), ['div', 'div', 'figure'], `${mode} ${idPrefix}`);
+        }
+    }
+});
+
+test('an element whose name starts with script or div does not shift the end of a container', () => {
+    const html = '<div class="card"><script-example>a</script-example><div-x>b</div-x></div><div class="chart"><script type="application/json">{}</script></div>';
+
+    assert.equal(mapElements(html, { card: 'figure' }), html.replace('<div class="card">', '<figure class="card">').replace('</div-x></div>', '</div-x></figure>'));
+    assert.equal(
+        mapElements('<div class="card"><div-x class="card">b</div-x></div>', { card: 'figure' }),
+        '<figure class="card"><div-x class="card">b</div-x></figure>',
+    );
 });
 
 test('a container behind a radio input or button of the author maps to its element', () => {

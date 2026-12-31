@@ -176,7 +176,7 @@ export function mapElements(html, map) {
 
     for (const name of names) {
         const element = map[name];
-        const opening = new RegExp(`<div([^>]*\\bclass="[^"]*\\b${name}\\b[^"]*"[^>]*)>`, 'g');
+        const opening = new RegExp(`<div(?=\\s)([^>]*\\bclass="[^"]*\\b${name}\\b[^"]*"[^>]*)>`, 'g');
         // The theme counts the panels of a group by their tag.
         const panels = panelStarts(result);
         const positions = [];
@@ -211,8 +211,9 @@ export function mapElements(html, map) {
 }
 
 // The radio inputs with their labels, or the tab buttons, that the engine writes at the start of a group.
-const GROUP_CONTROLS = new RegExp('(?:<input type="radio"[^>]* name="(?:s\\d+-)?(?:tabs|codegroup)-\\d+"[^>]*><label\\b[^>]*>[\\s\\S]*?</label>)+'
-    + '|(?:<button type="button" role="tab"[^>]* id="(?:s\\d+-)?(?:tabs|codegroup)-\\d+-[^>]*>[\\s\\S]*?</button>)+', 'g');
+// `idPrefix` can stand in front of their ids.
+const GROUP_CONTROLS = new RegExp('(?:<input type="radio"[^>]* name="[^"]*(?:tabs|codegroup)-\\d+"[^>]*><label\\b[^>]*>[\\s\\S]*?</label>)+'
+    + '|(?:<button type="button" role="tab"[^>]* id="[^"]*(?:tabs|codegroup)-\\d+-[^>]*>[\\s\\S]*?</button>)+', 'g');
 const PANEL = /<div\b[^>]*\sclass="(?:[^"]*\s)?(?:tab|code-group)-panel[\s"][^>]*>/y;
 
 /** Where the panels of the tab and code groups start: the `<div>`s with their class that follow the controls. */
@@ -243,7 +244,7 @@ function panelStarts(html) {
  */
 function matchingCloseTag(html, from) {
     // The data of a chart can hold tags as text.
-    const tag = /<script\b[\s\S]*?<\/script>|<!--[\s\S]*?-->|<(\/?)div\b[^>]*>/g;
+    const tag = /<script(?=[\s>])[\s\S]*?<\/script>|<!--[\s\S]*?-->|<(\/?)div(?=[\s>])[^>]*>/g;
     tag.lastIndex = from;
     let depth = 0;
     let match;
