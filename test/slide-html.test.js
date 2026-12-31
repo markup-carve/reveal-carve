@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
 
 import { carveRenderer, extensionSpec, resolveExtensions } from '../src/extensions.js';
-import { animateListItems, moveCodeAttributes, pageIds, renderDeck } from '../src/slice.js';
+import { animateListItems, mapElements, moveCodeAttributes, pageIds, renderDeck } from '../src/slice.js';
 import { convert } from '../src/plugin.js';
 import { carve } from './helpers/engine.js';
 import { fakeDeck, setupDom, teardownDom } from './helpers/dom.js';
@@ -320,6 +320,30 @@ test('a container with the class of a panel still maps to its element', () => {
                 ['inner', 'div'], ['below', 'figure'], ['after', 'figure'],
             ], mode);
         }
+    }
+});
+
+test('markup in the data of a chart does not hide the next panel from the mapping', () => {
+    const chart = '{.chart}\n```json\n{"a": "<div></div>", "b": "<div>", "c": "<!-- <div>"}\n```';
+    const source = `:::: tabs\n{.card}\n::: tab "One"\n${chart}\n:::\n{.card}\n::: tab "Two"\nB\n:::\n::::\n\n{.card}\n::: box\n${chart}\n:::`;
+
+    for (const [mode, engine] of bothModes) {
+        const page = dom(renderDeck(source, engine, { elements: { card: 'figure' } }).join('\n'));
+
+        assert.deepEqual([...page.querySelectorAll('.card')].map(({ localName }) => localName), ['div', 'div', 'figure'], mode);
+    }
+});
+
+test('a container behind a radio input or button of the author maps to its element', () => {
+    const card = '<div class="card">x</div>';
+
+    for (const html of [
+        `<input type="radio" name="size"><label>S</label>${card}`,
+        `<button type="button" role="tab" id="own">S</button>${card}`,
+        `<input type="radio" name="tabs-1" id="tabs-1-0"><label for="tabs-1-0">S</label>${card}`,
+        `<input type="radio" name="size"><label>S</label>${card.replace('card', 'card tab-panel')}`,
+    ]) {
+        assert.match(mapElements(html, { card: 'figure' }), /<figure class="card[^>]*>x<\/figure>$/, html);
     }
 });
 

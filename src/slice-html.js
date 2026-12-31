@@ -210,21 +210,22 @@ export function mapElements(html, map) {
     return result;
 }
 
-// All the radio inputs with their labels, or all the tab buttons, that the engine writes at the start of a group.
-const GROUP_CONTROLS = new RegExp('(?:<input type="radio"[^>]*><label\\b[^>]*>[\\s\\S]*?</label>)+'
-    + '|(?:<button type="button" role="tab"[^>]*>[\\s\\S]*?</button>)+', 'g');
+// The radio inputs with their labels, or the tab buttons, that the engine writes at the start of a group.
+const GROUP_CONTROLS = new RegExp('(?:<input type="radio"[^>]* name="(?:s\\d+-)?(?:tabs|codegroup)-\\d+"[^>]*><label\\b[^>]*>[\\s\\S]*?</label>)+'
+    + '|(?:<button type="button" role="tab"[^>]* id="(?:s\\d+-)?(?:tabs|codegroup)-\\d+-[^>]*>[\\s\\S]*?</button>)+', 'g');
+const PANEL = /<div\b[^>]*\sclass="(?:[^"]*\s)?(?:tab|code-group)-panel[\s"][^>]*>/y;
 
-/** Where the panels of the tab and code groups start: the `<div>`s that follow the controls. */
+/** Where the panels of the tab and code groups start: the `<div>`s with their class that follow the controls. */
 function panelStarts(html) {
     const starts = new Set();
 
     for (const { 0: controls, index } of html.matchAll(GROUP_CONTROLS)) {
         let at = index + controls.length;
 
-        while (html.startsWith('<div', at)) {
+        while ((PANEL.lastIndex = at, PANEL.test(html))) {
             starts.add(at);
 
-            const close = matchingCloseTag(html, html.indexOf('>', at) + 1);
+            const close = matchingCloseTag(html, PANEL.lastIndex);
 
             if (close === -1) {
                 break;
@@ -241,12 +242,17 @@ function panelStarts(html) {
  * Index of the `</div>` that closes the `<div>` whose body starts at `from`.
  */
 function matchingCloseTag(html, from) {
-    const tag = /<(\/?)div\b[^>]*>/g;
+    // The data of a chart can hold tags as text.
+    const tag = /<script\b[\s\S]*?<\/script>|<!--[\s\S]*?-->|<(\/?)div\b[^>]*>/g;
     tag.lastIndex = from;
     let depth = 0;
     let match;
 
     while ((match = tag.exec(html)) !== null) {
+        if (match[1] === undefined) {
+            continue;
+        }
+
         if (match[1] === '/') {
             if (depth === 0) {
                 return match.index;
