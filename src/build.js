@@ -44,7 +44,7 @@ export function readSource(source, options = {}) {
 export function readDeckSource(source, options = {}) {
     const extension = options.extension || '.crv';
     const dependencies = options.dependencies;
-    const expand = (text, from) => {
+    const expand = (text, from, chapter = false) => {
         if (options.includes === false || !hasIncludes(text)) {
             return text;
         }
@@ -61,6 +61,7 @@ export function readDeckSource(source, options = {}) {
             root: options.includeRoot ? resolve(options.includeRoot) : undefined,
             engine: options.engine,
             resolver: options.resolver,
+            chapter,
         });
 
         // The engine reports what a deck was actually built from, which is what
@@ -98,7 +99,7 @@ export function readDeckSource(source, options = {}) {
             if (Object.keys(chapter.options).length) {
                 throw new FrontmatterError(`${path}: deck settings require a single entry .crv file; use includes for chapters.`);
             }
-            const text = expand(chapter.source.trim(), path);
+            const text = expand(chapter.source.trim(), path, true);
             // The file name, minus its ordering prefix, names the chapter for
             // `%% toc: chapters`. It is a Carve comment, so it renders to nothing.
             const title = name.replace(/\.[^.]+$/, '').replace(/^\d+[-_]?/, '').replace(/[-_]/g, ' ');
