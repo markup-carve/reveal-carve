@@ -233,6 +233,23 @@ for (const mode of ['css', 'aria']) {
     });
 }
 
+test('tabs inside tabs keep the text size of the outer panel', () => {
+    const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const nested = `:::::: tabs\n::::: tab "Outer"\n${TABS}\n:::::\n::::: tab "Last"\nC\n:::::\n::::::`;
+
+    for (const mode of ['css', 'aria']) {
+        const engine = carveRenderer(carve, resolveExtensions([{ name: 'tabs', options: { mode } }], carve), { sections: false });
+        const page = dom(`<div class="reveal">${engine(nested)}</div>`);
+        const sizeOf = (element) => Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+            .filter(([, list, body]) => body.includes('font-size') && list.split(',').some((selector) => /^\.reveal [^@:]*-panel$/.test(selector.trim()) && element.matches(selector.trim())))
+            .map(([, , body]) => /font-size:\s*([^;]+)/.exec(body)[1]).at(-1);
+        const panels = [...page.querySelectorAll('.tabs-panel')];
+
+        assert.equal(panels.length, 4, mode);
+        assert.deepEqual(panels.map((panel) => [sizeOf(panel), Boolean(panel.parentNode.closest('.tabs-panel'))]).filter(([size, isInner]) => size !== (isInner ? 'inherit' : '0.62em')), [], mode);
+    }
+});
+
 test('the buttons of a code group in aria mode look like those of tabs', () => {
     const engine = carveRenderer(carve, resolveExtensions(
         [{ name: 'tabs', options: { mode: 'aria' } }, { name: 'codeGroup', options: { mode: 'aria' } }], carve), { sections: false });

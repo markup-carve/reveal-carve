@@ -584,6 +584,14 @@
 
 
 
+/* The outer panel has set its text down already. */
+.reveal .tabs-panel .tabs-panel,
+.reveal .tabs-panel .code-group-panel,
+.reveal .tabs-panel .tabs-label:not(h3),
+.reveal .tabs-panel .code-group-label:not(h3) {
+    font-size: inherit;
+}
+
 /* Static mode, which is what a PDF gets: every panel is shown, one under the
    other, with its label as a heading. */
 .reveal .tabs:not([role="tablist"]) .tabs-panel {
