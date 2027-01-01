@@ -68,31 +68,36 @@ function mayUse(text, { type, key, name }) {
 
 /** Whether `short` is `full` without some lines, and no two blocks of `full` became one. */
 function onlyLosesLines(full, short) {
-    const lines = short.split('\n');
+    const expected = linesOf(short);
     let at = 0;
     let parted = false;
 
-    for (const line of full.split('\n')) {
-        const before = at;
+    for (const line of linesOf(full)) {
+        parted ||= line.parted;
 
-        while (at < lines.length && !lines[at]) {
-            at += 1;
-        }
-
-        if (line && line === lines[at]) {
-            if (parted && at === before && at > 0) {
+        if (line.text === expected[at]?.text) {
+            if (at && parted && !expected[at].parted) {
                 return false;
             }
 
             at += 1;
             parted = false;
-        } else {
-            at = before;
-            parted ||= !line;
         }
     }
 
-    return lines.slice(at).every((line) => !line);
+    return at === expected.length;
+}
+
+/** The lines with text, and whether a blank line stands before each. */
+function linesOf(markdown) {
+    let parted = false;
+
+    return markdown.split('\n').flatMap((text) => {
+        const line = { text, parted };
+        parted = !text;
+
+        return text ? [line] : [];
+    });
 }
 
 function eachNode(value, visit) {
