@@ -36,6 +36,9 @@ const ADJACENT_LISTS = '.reveal :is(ul, ol, dl) + :is(ul, ol, dl):not(li > *) { 
  * Read a deck source: either one `.crv` file, or a directory holding one file
  * per chapter. Chapters are ordered by file name and joined with the slide
  * separator, so the order is readable from the directory listing.
+ *
+ * For a handout, `options.authored` collects the texts that make up the deck, and `options.keepAppended` picks the
+ * definitions to keep of those that an include brings from outside its selection.
  */
 export function readSource(source, options = {}) {
     return readDeckSource(source, options).source;
@@ -45,6 +48,8 @@ export function readDeckSource(source, options = {}) {
     const extension = options.extension || '.crv';
     const dependencies = options.dependencies;
     const expand = (text, from) => {
+        options.authored?.push(text);
+
         if (options.includes === false || !hasIncludes(text)) {
             return text;
         }
@@ -61,6 +66,8 @@ export function readDeckSource(source, options = {}) {
             root: options.includeRoot ? resolve(options.includeRoot) : undefined,
             engine: options.engine,
             resolver: options.resolver,
+            authored: options.authored,
+            keepAppended: options.keepAppended,
         });
 
         // The engine reports what a deck was actually built from, which is what
