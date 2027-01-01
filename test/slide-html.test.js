@@ -233,6 +233,34 @@ for (const mode of ['css', 'aria']) {
     });
 }
 
+test('the buttons of a code group in aria mode look like those of tabs', () => {
+    const engine = carveRenderer(carve, resolveExtensions(
+        [{ name: 'tabs', options: { mode: 'aria' } }, { name: 'codeGroup', options: { mode: 'aria' } }], carve), { sections: false });
+    const group = ':::: code-group\n```js [a]\nx\n```\n```php [b]\ny\n```\n::::';
+    const page = dom(`<div class="reveal">${engine(`${TABS}\n\n${group}`)}</div>`);
+    const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g), ([, list, body]) => [list.split(','), body])
+        .filter(([selectors]) => selectors.some((selector) => selector.includes('-label')));
+    // The rules of these buttons stand in the order of their specificity.
+    const styleOf = (button, state = '') => Object.fromEntries(rules
+        .filter(([selectors]) => selectors.map((selector) => selector.trim())
+            .filter((selector) => selector.endsWith(state))
+            .map((selector) => selector.slice(0, selector.length - state.length))
+            .some((selector) => !selector.includes(':focus-visible') && button.matches(selector)))
+        .flatMap(([, body]) => Array.from(body.matchAll(/([\w-]+):\s*([^;]+);/g), ([, name, value]) => [name, value])));
+    const [tab, otherTab, code, otherCode] = page.querySelectorAll('button[role="tab"]');
+
+    for (const name of ['appearance', 'border', 'font', 'background', 'color', 'font-weight', 'border-bottom', 'border-bottom-color']) {
+        assert.equal(styleOf(code)[name], styleOf(tab)[name], `selected: ${name}`);
+        assert.equal(styleOf(otherCode)[name], styleOf(otherTab)[name], `not selected: ${name}`);
+    }
+
+    assert.equal(styleOf(code)['border-bottom-color'], 'var(--carve-accent)');
+    assert.equal(styleOf(otherCode)['border-bottom-color'], undefined);
+    assert.match(styleOf(code, ':focus-visible').outline, /solid var\(--carve-accent\)/);
+    assert.deepEqual(styleOf(code, ':focus-visible'), styleOf(tab, ':focus-visible'));
+});
+
 test('the padding of a panel stays inside its group', () => {
     const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
     const [, body] = /\n\.reveal \.tabs-panel,\n\.reveal \.code-group-panel \{([^}]*)\}/.exec(css);
