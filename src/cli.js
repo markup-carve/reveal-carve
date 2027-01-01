@@ -20,6 +20,7 @@ import { readFrontmatter, mergeDeckOptions, FrontmatterError } from './frontmatt
 import { buildPage, buildSlides, readSource } from './build.js';
 import { includesOf, IncludeError } from './include.js';
 import { buildHandout } from './handout.js';
+import { handoutOfUsed } from './handout-includes.js';
 import { formatFindings, lintSource, maskSeparators, separatorLines } from './lint.js';
 import { serve } from './dev.js';
 import { carveRenderer, extensionSpec, missingRenderers, resolveExtensions } from './extensions.js';
@@ -460,10 +461,9 @@ try {
 
         case 'handout': {
             const toMarkdown = await markdownWriter(carve);
-            const markdown = buildHandout(
-                readSource(source, options),
-                toMarkdown,
-                options,
+            const markdown = handoutOfUsed(
+                (added) => readSource(source, { ...options, ...added }),
+                (text) => buildHandout(text, toMarkdown, options),
             );
             writeFileSync(target, markdown, 'utf8');
             console.log(`${target}: handout from ${source}`);

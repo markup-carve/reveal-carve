@@ -18,6 +18,8 @@ const DEFINITIONS = new Set([
     'footnote', 'link_reference_definition', 'abbreviation_def', 'snippet_definition', 'citation_definition',
 ]);
 
+const NAMED = new Set(['footnote', 'link_reference_definition', 'abbreviation_def', 'snippet_definition']);
+
 export class IncludeError extends Error {}
 
 export function hasIncludes(source) {
@@ -31,9 +33,12 @@ export function hasIncludes(source) {
  * @param {string} [options.root] Directory includes may not escape, defaults to `from`'s directory
  * @param {object} options.engine The Carve 0.2 module (`parseWithDiagnostics`, `write`, `stringOffsetOfByte`)
  * @param {Function} options.resolver `fileSystemResolver` from `@markup-carve/carve/node`
+ * @param {string[]} [options.authored] Collects the text that each include selects
+ * @param {(selected: object[], appended: object[]) => object[]} [options.keepAppended] Picks the definitions to keep of
+ *     those that an include appends from outside its selection, all without it
  * @returns {{ source: string, dependencies: Array<object>, warnings: Array<object> }}
  */
-export function expandIncludes(source, { from, root, engine, resolver, maxDepth } = {}) {
+export function expandIncludes(source, { from, root, engine, resolver, maxDepth, authored, keepAppended } = {}) {
     if (!engine?.parseWithDiagnostics || !engine?.write || !engine?.stringOffsetOfByte) {
         throw new IncludeError(
             'reveal-carve: this Carve engine cannot expand includes. Pass --no-includes, '
@@ -104,17 +109,30 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
             const start = engine.stringOffsetOfByte(text, node.pos.startOffset);
             const end = engine.stringOffsetOfByte(text, node.pos.endOffset);
             const file = answered.get(node.file);
+            let { children } = node;
             let written = Object.keys(node.options ?? {}).length || depth >= limit ? null : file;
 
+            if (authored || keepAppended) {
+                const [first, last] = selectedLines(node, file, engine);
+                const isAppended = ({ type, pos }) => NAMED.has(type)
+                    && (pos.startLine < first || pos.startLine > last);
+                const appended = children.filter(isAppended);
+                const selected = children.filter((child) => !isAppended(child));
+                const kept = new Set(keepAppended?.(selected, appended) ?? appended);
+
+                authored?.push(file.split('\n').slice(first - 1, last).join('\n'));
+                children = children.filter((child) => !isAppended(child) || kept.has(child));
+            }
+
             if (written && node.section) {
-                written = sectionText(file, node.children);
+                written = sectionText(file, children);
             }
 
             dependencies.push({ id: resolvePath(base, node.file), path: node.path, resolved: true });
 
             const replacement = (typeof written === 'string'
                 ? expand(written, node.file, depth + 1)
-                : engine.write({ ...document, children: node.children })).replace(/\n+$/, '');
+                : engine.write({ ...document, children })).replace(/\n+$/, '');
 
             out += text.slice(at, start) + replacement;
             at = end;
@@ -135,6 +153,32 @@ export function expandIncludes(source, { from, root, engine, resolver, maxDepth 
     };
 
     return { source: expand(source, relativeTo(base, from), 0), dependencies, warnings };
+}
+
+/** The first and the last line that an include selects in its file. */
+function selectedLines({ section, options, children: [block] }, text, engine) {
+    if (options?.lines) {
+        return options.lines.split('-').map(Number);
+    }
+
+    if (options?.region && !options.code) {
+        const { start, end } = engine.includeRegion(text, options.region);
+
+        return [start, end];
+    }
+
+    if (!section) {
+        return [1, Infinity];
+    }
+
+    const parsed = engine.parseWithDiagnostics(text, { positions: true });
+    const headings = (parsed.tree ?? parsed.document).children.filter(({ type }) => type === 'heading');
+    const from = block.pos.startLine;
+    const own = headings.find(({ pos }) => pos.startLine === from);
+    const next = headings.find(({ level, pos }) => pos.startLine > from && level <= own?.level);
+
+    // Without `own` it is a section in a container, or a single block: no definition of the file is in it.
+    return [from, own ? (next?.pos.startLine ?? Infinity) - 1 : block.pos.endLine];
 }
 
 /** The includes at or below a node whose file was read, in document order, also those that selected nothing. */
