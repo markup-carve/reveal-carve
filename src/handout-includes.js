@@ -12,7 +12,18 @@ const nameOf = ({ namespace, key, name }) => `${namespace}:${key ?? name}`;
  */
 export function handoutOfUsed(read, build) {
     const authored = [];
-    const full = build(read({ authored }));
+    let count = 0;
+    const keepAll = (selected, appended) => {
+        count += appended.length;
+
+        return appended;
+    };
+    const full = build(read({ authored, keepAppended: keepAll }));
+
+    if (!count) {
+        return full;
+    }
+
     const text = authored.join('\n');
     let short;
 
@@ -55,15 +66,33 @@ function mayUse(text, { type, key, name }) {
     return text.includes(reference[type] ?? key);
 }
 
+/** Whether `short` is `full` without some lines, and no two blocks of `full` became one. */
 function onlyLosesLines(full, short) {
-    const lines = short.split('\n').filter(Boolean);
+    const lines = short.split('\n');
     let at = 0;
+    let parted = false;
 
     for (const line of full.split('\n')) {
-        at += line === lines[at] ? 1 : 0;
+        const before = at;
+
+        while (at < lines.length && !lines[at]) {
+            at += 1;
+        }
+
+        if (line && line === lines[at]) {
+            if (parted && at === before && at > 0) {
+                return false;
+            }
+
+            at += 1;
+            parted = false;
+        } else {
+            at = before;
+            parted ||= !line;
+        }
     }
 
-    return at === lines.length;
+    return lines.slice(at).every((line) => !line);
 }
 
 function eachNode(value, visit) {

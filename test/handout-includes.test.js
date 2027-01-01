@@ -73,4 +73,7 @@ test('a handout in doubt prints a definition', () => {
     // Without the definition in between, the second list would go on with 2.
     const files = { 'deck.crv': '{{ l.crv #A }}\n\n1. b\n', 'l.crv': '= A\n\n1. a\n\n= B\n\n*[CSS]: C\n' };
     assert.equal(handout(files), '# A\n\n1. a\n\n*[CSS]: C\n\n1. b\n');
+    // Without it, the two paragraphs would be one.
+    const text = { 'deck.crv': '{{ p.crv #A }}\nNext.\n', 'p.crv': '= A\n\nFirst.\n\n= B\n\n[x]: /u\n' };
+    assert.match(handout(text), /^First\.\n\n(.*\n\n?)*Next\.$/m);
 });
