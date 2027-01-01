@@ -248,6 +248,37 @@ test('the theme shows every panel in static mode', () => {
     assert.deepEqual(shownPanels(page), ['block', 'block']);
 });
 
+test('static panels with a written role that hold tabs keep the next slide apart', () => {
+    const engine = carveRenderer(carve, resolveExtensions(extensionSpec(), carve), { mode: 'static', sections: false });
+    const tabs = (level, body) => {
+        const fence = ':'.repeat(3 + 2 * level);
+
+        return `${fence}: tabs\n{role=note}\n${fence} tab "A${level}"\n${body}\n${fence}\n${fence} tab "B${level}"\nb${level}\n${fence}\n${fence}:`;
+    };
+    const deck = `= One\n\n${tabs(3, tabs(2, tabs(1, 'Inner')))}\n\n= Two\n\nText two.`;
+    const slides = renderDeck(deck.replace('= Two', '***\n\n= Two'), engine);
+    const page = dom(slides.join('\n'));
+    const panels = [...page.querySelectorAll('.tabs-panel')];
+
+    assert.equal(slides.length, 2);
+    assert.deepEqual(panels.map((panel) => [panel.localName, panel.querySelector('h3').textContent]), [
+        ['aside', 'A3'], ['aside', 'A2'], ['aside', 'A1'], ['div', 'B1'], ['div', 'B2'], ['div', 'B3'],
+    ]);
+    assert.ok(panels.every((panel) => panel.parentElement.className === 'tabs'));
+
+    const tags = [];
+
+    for (const [, closing, name] of slides.join('').matchAll(/<(\/?)(section|aside|div)\b[^>]*>/g)) {
+        if (closing) {
+            assert.equal(tags.pop(), name);
+        } else {
+            tags.push(name);
+        }
+    }
+
+    assert.deepEqual(tags, []);
+});
+
 test('aria groups on two slides have ids of their own, and the ids an author wrote stay', () => {
     const aria = carveRenderer(carve, resolveExtensions(
         [{ name: 'tabs', options: { mode: 'aria' } }, { name: 'codeGroup', options: { mode: 'aria' } }], carve), { sections: false });

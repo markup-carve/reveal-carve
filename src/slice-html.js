@@ -13,29 +13,38 @@
  * attributes: same semantics, and reveal has no opinion about it.
  */
 export function unwrapSections(html) {
-    const kept = [];
-
     // Three kinds of section come out of Carve, and reveal positions all of them
     // absolutely, which drops them on top of the slide's own content:
     //
     //   role      the endnotes; becomes an aside, semantics intact
     //   class     a static-mode tab or code-group panel; becomes a div
     //   id only   the wrapper around a heading; goes away entirely
-    const masked = html.replace(
-        /<section([^>]*(?:\brole=|\bclass=)[^>]*)>([\s\S]*?)<\/section>/g,
-        (match, attrs, body) => {
-            const element = /\brole=/.test(attrs) ? 'aside' : 'div';
-            kept.push(`<${element}${attrs}>${unwrapSections(body)}</${element}>`);
+    const levels = [{ body: '' }];
+    let at = 0;
 
-            return `\u0000${kept.length - 1}\u0000`;
-        },
-    );
+    for (const { 0: tag, 1: closing, 2: attrs, index } of html.matchAll(SECTION_TAG)) {
+        if (attrs === undefined) {
+            continue;
+        }
 
-    return masked
-        .replace(/<section[^>]*>|<\/section>/g, '')
-        .replace(/\u0000(\d+)\u0000/g, (_, index) => kept[Number(index)])
-        .trim();
+        levels.at(-1).body += html.slice(at, index);
+        at = index + tag.length;
+
+        if (!closing) {
+            levels.push({ element: /\brole=/.test(attrs) ? 'aside' : /\bclass=/.test(attrs) ? 'div' : '', attrs, body: '' });
+        } else if (levels.length > 1) {
+            const { element, attrs: own, body } = levels.pop();
+            levels.at(-1).body += element ? `<${element}${own}>${body.trim()}</${element}>` : body;
+        }
+    }
+
+    levels.at(-1).body += html.slice(at);
+
+    return levels.map(({ body }) => body).join('').trim();
 }
+
+// Script elements and comments are matched whole, so that tags in their text are passed over.
+const SECTION_TAG = /<script\b[\s\S]*?<\/script>|<!--[\s\S]*?-->|<(\/?)section(?=[\s>])((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
 
 /**
  * Attributes reveal.js expects on the `<code>` element of a highlighted block.
