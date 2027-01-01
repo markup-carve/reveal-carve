@@ -548,3 +548,22 @@ test('an agenda of several slides keeps the notes on the first one', () => {
     assert.match(slides[1], /- S3\n- S4/);
     assert.doesNotMatch(slides[1], /notes/);
 });
+
+test('panels and endnotes close with their own tag at every level', () => {
+    const panel = (attrs, body) => `<section ${attrs}>${body}</section>`;
+    const html = panel('id="H"', panel('class="tabs-panel" role="note"',
+        `<h3>A</h3>${panel('class="tabs-panel"', `In${panel('class="code-group-panel" role="region"', 'Deep')}`)}${panel('id="I"', 'after')}`)
+        + panel('class="tabs-panel"', 'B'));
+
+    assert.equal(unwrapSections(html), '<aside class="tabs-panel" role="note"><h3>A</h3><div class="tabs-panel">In'
+        + '<aside class="code-group-panel" role="region">Deep</aside></div>after</aside><div class="tabs-panel">B</div>');
+});
+
+test('a tag in an attribute, a comment or the data of a chart is no section', () => {
+    const data = '<script type="application/json">{"a": "<section class=x>"}</script><!-- <section> -->';
+
+    assert.equal(
+        unwrapSections(`<section class="a" title="x > </section>">${data}</section><section id="b">B</section>`),
+        `<div class="a" title="x > </section>">${data}</div>B`,
+    );
+});
